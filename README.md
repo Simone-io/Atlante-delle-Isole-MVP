@@ -30,12 +30,15 @@ Atlante delle Isole è un'applicazione desktop per Windows che permette a un mas
 │   ├── plans/
 │   │   └── 2026-12-07-Atlante-delle-Isole-MVP-design.md  # Documento di design approvato
 │   └── product-spec.md     # Specifica del prodotto (da implementare)
-├── src/                    # Codice sorgente Python (prossima iterazione)
-│   ├── __init__.py
-│   ├── world.py           # Modello World e Island
+├── src/                    # Codice sorgente Python
+│   ├── __init__.py        # Package init
+│   ├── task-issue-01.md   # Task file per Issue #01
+│   ├── world.py           # Modello World e Island (Issue #01)
 │   ├── simulation.py      # Logica di simulazione (collisioni, movimento)
 │   └── ui/                 # Componenti UI Flet
-├── tests/                  # Test suite (prossima iterazione)
+├── tests/                  # Test suite
+│   ├── __init__.py        # Package init
+│   └── test_world.py      # Test unitari Issue #01
 ├── README.md              # Questo file
 └── requirements.txt        # Dipendenze Python (da creare)
 ```
