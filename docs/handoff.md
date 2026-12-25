@@ -46,45 +46,44 @@ divinuim-world-management/
 
 ## Stato delle Issue
 
-| Issue | Titolo | Stato | Note |
-|-------|--------|-------|------|
-| #01 | Modello mondo e isole | ❌ **NON IMPLEMENTATA** (da iniziare) | Fondamentale - base per tutto il resto |
-| #02 | Creazione/isole | ⏳ DA DEFINIRE | Dipende da completamento #01 |
-| #03 | Movimento | ⏳ DA DEFINIRE | Dipende da #01, #04 |
-| #04 | Collisioni | ⏳ DA DEFINIRE | Gestisce edge case movimento |
-| #05 | Persistenza | ⏳ DA DEFINIRE | Necessario per salvataggio stato |
-| #06 | Determinismo | ⏳ DA DEFINIRE | Requisito architetturale chiave |
-| #07 | Deviazione isole | ⚠️ DA DEFINIRE | Specifica comportamento da definire |
-| #08 | Fasci grafici | ⚠️ DA DEFINIRE | Feature grafica opzionale MVP |
-| #09 | UI/UX | ⏳ DA DEFINIRE | Interfaccia per gestire il gioco |
-| #10 | Rendering | ⏳ DA DEFINIRE | Disegno mondo con JEV |
-| #11 | Test | ✅ IN PROGRESS | Coverage target >80% (da implementare) |
-| #12 | Documentazione | ⚠️ DA DEFINIRE | README, API docs se necessario |
+| Issue (GitHub) | Issue (Locale) | Titolo | Stato | Note |
+|-----------------|----------------|--------|-------|------|
+| #15 | #02 | Modello mondo e isole | ❌ **NON IMPLEMENTATA** (da iniziare) | Fondamentale - base per tutto il resto |
+| #16 | #03 | Configurazione mondo e nucleo | ⏳ DA DEFINIRE | Dipende da completamento #15/#02 |
+| #17 | #04 | Creazione e modifica delle isole | ⏳ DA DEFINIRE | UI: inserimento e modifica |
+| #18 | #05 | Proiezioni sincronizzate della mappa | ⚠️ DA DEFINIRE | Requisito architetturale chiave |
+| #19 | #06 | Avanzamento del turno e casualità con seed | ⏳ DA DEFINIRE | Dipende da #15/#02, #17/#04 |
+| #20 | #07 | Vincoli dei gusci e passaggio ai bordi | ⚠️ DA DEFINIRE | Specifica comportamento da definire |
+| #21 | #08 | Collisioni e deviazione delle isole | ⚠️ DA DEFINIRE | Gestisce edge case movimento |
+| #22 | #09 | Fasci grafici attorno alle sagome | ⚠️ DA DEFINIRE | Feature grafica opzionale MVP |
+| #23 | #10 | Storico e linea del tempo in sola lettura | ⏳ DA DEFINIRE | Dipende da #17/#04, #21/#08, #22/#09 |
+| #24 | #11 | Salvataggio, apertura e scambio del mondo | ⏳ DA DEFINIRE | Necessario per salvataggio stato |
+| - | #12 | Verifica dei flussi MVP su Windows | ✅ IN PROGRESS | Coverage target >80% (da implementare) |
 
 ---
 
 ## Lavoro Verificato
 
-**Nessuno.** Questo è un MVP fresh start - Wave 1 ha creato solo documentazione (AGENTS.md, product-spec.md). Il codice sorgente `src/` è vuoto e deve essere implementato partendo da Issue #01.
+**Nessuno.** Questo è un MVP fresh start - Wave 1 ha creato solo documentazione (AGENTS.md, product-spec.md). Il codice sorgente `src/` è vuoto e deve essere implementato partendo da Issue #15/#02.
 
 ---
 
 ## Blocchi Identificati
 
-### 🔴 Blocco Critico: Issue #01 non implementata
+### 🔴 Blocco Critico: Issue #15/#02 non implementata
 **Descrizione:** `src/` è completamente vuoto, nessun modello del mondo o delle isole definito.  
 **Impatto:** Impossibile procedere con qualsiasi altra issue senza prima definire la struttura dati fondamentale.  
-**Azione Richiesta:** Implementare Issue #01 "Modello del mondo e delle isole" come priorità assoluta.
+**Azione Richiesta:** Implementare Issue #15/#02 "Modello del mondo e delle isole" come priorità assoluta.
 
 ### 🟡 Punti Aperti
-- **Deviazione isole (#07):** Specifica comportamento da definire prima dell'implementazione
-- **Fasci grafici (#08):** Requisito funzionale da specificare prima dell'implementazione
+- **Vincoli gusci e bordi (#07):** Specifica comportamento da definire prima dell'implementazione
+- **Fasci grafici (#09):** Requisito funzionale da specificare prima dell'implementazione
 
 ---
 
 ## Prossimo Lavoro
 
-### Priorità Assoluta: Issue #01 "Modello del mondo e delle isole"
+### Priorità Assoluta: Issue #15/#02 "Modello del mondo e delle isole"
 
 **Obiettivi:**
 1. Creare dataclass `Mondo` con:

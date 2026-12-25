@@ -121,32 +121,33 @@ Prima di passare al prossimo step o a un altro agente:
 - I test devono essere green
 - Il codice deve seguire le conventions definite qui
 - Documenta eventuali decisioni architetturali non ovvie nel codice (commenti brevi)
-- Aggiorna README.md se necessario (vedi issue #12)
+- Aggiorna README.md se necessario (vedi [issue #26](https://github.com/Simone-io/Atlante-delle-Isole-MVP/issues/26))
 
 ---
 
 ## Issue e Priorità
 
-Le seguenti issue rappresentano i requisiti funzionali del MVP. Lavorare in ordine di dipendenza:
+### Mappatura GitHub → Locale
 
-| Issue | Titolo | Stato | Priorità | Note |
-|-------|--------|-------|----------|------|
-| #01 | Modello mondo e isole | ❌ TODO | Alta | Fondamentale - base per tutto il resto |
-| #02 | Creazione/isole | ❌ TODO | Alta | Dipende da #01 |
-| #03 | Movimento | ❌ TODO | Alta | Dipende da #01, #04 |
-| #04 | Collisioni | ❌ TODO | Media | Gestisce edge case movimento |
-| #05 | Persistenza | ❌ TODO | Alta | Necessario per salvataggio stato |
-| #06 | Determinismo | ❌ TODO | Alta | Requisito architetturale chiave |
-| #07 | Deviazione isole | ⚠️ DA DEFINIRE | Media | Specifica comportamento da definire |
-| #08 | Fasci grafici | ⚠️ DA DEFINIRE | Bassa | Feature grafica opzionale MVP |
-| #09 | UI/UX | ❌ TODO | Alta | Interfaccia per gestire il gioco |
-| #10 | Rendering | ❌ TODO | Alta | Disegno mondo con JEV |
-| #11 | Test | ✅ IN PROGRESS | Alta | Coverage target >80% |
-| #12 | Documentazione | ⚠️ DA DEFINIRE | Media | README, API docs se necessario |
+GitHub usa numerazione sequenziale (#15-#26), il repo locale usa numerazione logica (#02-#12):
+
+| GitHub | Locale | ID | Titolo | Stato | Priorità | Note |
+|--------|--------|----|--------|-------|----------|------|
+| #15 | #02 | Modello del mondo e delle isole | ❌ TODO | Alta | Fondamentale - base per tutto il resto |
+| #16 | #03 | Configurazione del mondo e del nucleo | ⏳ DA DEFINIRE | Alta | Dipende da #02 |
+| #17 | #04 | Creazione e modifica delle isole | ⏳ DA DEFINIRE | Alta | UI: inserimento e modifica |
+| #18 | #05 | Proiezioni sincronizzate della mappa | ⚠️ DA DEFINIRE | Alta | Rendering: viste frontale e dall'alto |
+| #19 | #06 | Avanzamento del turno e casualità con seed | ⏳ DA DEFINIRE | Alta | Dipende da #02, #04 |
+| #20 | #07 | Vincoli dei gusci e passaggio ai bordi | ⚠️ DA DEFINIRE | Media | Dipende da #05, #06, #03 |
+| #21 | #08 | Collisioni e deviazione delle isole | ⚠️ DA DEFINIRE | Media | Gestisce edge case movimento |
+| #22 | #09 | Fasci grafici attorno alle sagome | ⚠️ DA DEFINIRE | Bassa | Feature grafica opzionale MVP |
+| #23 | #10 | Storico e linea del tempo in sola lettura | ⏳ DA DEFINIRE | Alta | Dipende da #04, #07, #08, #09 |
+| #24 | #11 | Salvataggio, apertura e scambio del mondo | ⏳ DA DEFINIRE | Alta | Necessario per salvataggio stato |
+| - | #12 | Verifica dei flussi MVP su Windows | ✅ IN PROGRESS | Bassa | Coverage target >80% (da implementare) |
 
 ### Stati:
-- ❌ **TODO**: Da implementare
-- ✅ **IN PROGRESS**: In corso (test suite in sviluppo)
+- ✅ **DONE**: Completato
+- ❌ **TODO**: Da implementare  
 - ⚠️ **DA DEFINIRE**: Requisito funzionale da specificare prima dell'implementazione
 
 ---

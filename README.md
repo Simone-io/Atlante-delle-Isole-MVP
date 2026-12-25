@@ -32,13 +32,13 @@ Atlante delle Isole è un'applicazione desktop per Windows che permette a un mas
 │   └── product-spec.md     # Specifica del prodotto (da implementare)
 ├── src/                    # Codice sorgente Python
 │   ├── __init__.py        # Package init
-│   ├── task-issue-01.md   # Task file per Issue #01
-│   ├── world.py           # Modello World e Island (Issue #01)
+│   ├── task-issue-02.md   # Task file per Issue #15 (GitHub) / #02 (locale)
+│   ├── world.py           # Modello World e Island (Issue #15 / #02)
 │   ├── simulation.py      # Logica di simulazione (collisioni, movimento)
 │   └── ui/                 # Componenti UI Flet
 ├── tests/                  # Test suite
 │   ├── __init__.py        # Package init
-│   └── test_world.py      # Test unitari Issue #01
+│   └── test_world.py      # Test unitari Issue #15 / #02
 ├── README.md              # Questo file
 └── requirements.txt        # Dipendenze Python (da creare)
 ```
@@ -74,13 +74,13 @@ python src/main.py
 
 - ✅ **Design MVP approvato** — Documento di design completo con stack tecnologico, schema dati e criteri di accettazione
 - ✅ **Configurazione OpenCode** — GitHub Copilot MCP server configurato
-- ✅ **Script issue management** — `create-issues.sh` pronto per creare le 12 issue del MVP
+- ✅ **Script issue management** — `create-issues.sh` pronto per creare le 10 issue del MVP (GitHub #15-#26)
 - 🚧 **Implementazione codice** — In corso (prossima iterazione)
 
 ## 🔍 Documentazione
 
 - [Documento di Design MVP](docs/plans/2026-12-07-Atlante-delle-Isole-MVP-design.md) — Specifica tecnica completa
-- [GitHub Issues](https://github.com/divinuim-world-management/atlante-isole/issues) — Lista delle issue del MVP
+- [GitHub Issues](https://github.com/Simone-io/Atlante-delle-Isole-MVP/issues) — Lista delle issue del MVP (GitHub #15-#26)
 
 ## 📝 Licenza
 
