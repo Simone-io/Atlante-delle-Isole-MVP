@@ -27,7 +27,7 @@
 
 ## Requisiti Funzionali
 
-### #01 Modello mondo e isole
+### #15 Modello mondo e isole (**GitHub #15**)
 
 #### Comportamenti richiesti:
 
@@ -48,7 +48,7 @@ Il sistema deve gestire un modello del mondo che include:
 
 ---
 
-### #02 Creazione/isole
+### #16 Configurazione mondo e nucleo (**GitHub #16**)
 
 #### Comportamenti richiesti:
 
@@ -68,7 +68,7 @@ Il sistema deve supportare la creazione di nuove isole con:
 
 ---
 
-### #03 Movimento
+### #19 Movimento (**GitHub #19**)
 
 #### Comportamenti richiesti:
 
@@ -86,7 +86,7 @@ Le isole devono muoversi nel tempo secondo:
 
 ---
 
-### #04 Collisioni
+### #21 Collisioni (**GitHub #21**)
 
 #### Comportamenti richiesti:
 
@@ -103,7 +103,7 @@ Il sistema deve gestire le collisioni quando due o più isole occupano la stessa
 
 ---
 
-### #05 Persistenza
+### #20 Persistenza (**GitHub #25**)
 
 #### Comportamenti richiesti:
 
@@ -122,7 +122,7 @@ Il sistema deve supportare il salvataggio e il caricamento dello stato del mondo
 
 ---
 
-### #06 Determinismo
+### #21 Determinismo (**GitHub #20**)
 
 #### Comportamenti richiesti:
 
@@ -139,7 +139,7 @@ Il sistema deve garantire comportamento deterministico:
 
 ---
 
-### #07 Deviazione isole
+### #20 Deviazione isole (**GitHub #20**)
 
 #### Comportamenti richiesti:
 
@@ -156,7 +156,7 @@ Le isole devono poter aggirare ostacoli seguendo percorsi ottimali:
 
 ---
 
-### #08 Fasci grafici
+### #22 Fasci grafici (**GitHub #22**)
 
 #### Comportamenti richiesti:
 
@@ -173,7 +173,7 @@ Il sistema deve supportare il tracciamento di raggi grafici:
 
 ---
 
-### #09 UI/UX
+### #25 Persistenza (**GitHub #24**)
 
 #### Comportamenti richiesti:
 
@@ -191,7 +191,7 @@ Il sistema deve fornire un'interfaccia utente per gestire il gioco:
 
 ---
 
-### #10 Rendering
+### #25 Rendering (**GitHub #19**)
 
 #### Comportamenti richiesti:
 
@@ -209,7 +209,7 @@ Il sistema deve disegnare il mondo usando JEV:
 
 ---
 
-### #11 Test
+### #26 Test (**GitHub #25** - vedi [issue #25](https://github.com/Simone-io/Atlante-delle-Isole-MVP/issues/25))
 
 #### Comportamenti richiesti:
 
@@ -227,7 +227,7 @@ Il sistema deve includere una suite di test completa:
 
 ---
 
-### #12 Documentazione
+### #27 Documentazione (**GitHub #26** - vedi [issue #26](https://github.com/Simone-io/Atlante-delle-Isole-MVP/issues/26))
 
 #### Comportamenti richiesti:
 
@@ -284,22 +284,20 @@ Il sistema deve includere documentazione completa:
 
 ---
 
-## Matrice di Dipendenza tra Requisiti
+## Matrice di Dipendenza tra Requisiti (Numerazione Locale)
 
-| Req | Dipende da | Implementa |
-|-----|------------|------------|
-| #01 | - | Modello base mondo/isole |
-| #02 | #01 | Creazione isole (usa modello) |
-| #03 | #01, #04 | Movimento (richiede modello + gestione collisioni) |
-| #04 | #01 | Collisioni (usa modello isole) |
-| #05 | #01, #02, #03, #04 | Persistenza (salva tutto lo stato) |
-| #06 | #01, #03 | Determinismo (seed per mondo + movimento) |
-| #07 | #01, #03 | Deviazione (usa modello + movimento) |
-| #08 | #01, #09 | Fasci grafici (richiede UI/Rendering) |
-| #09 | #05 | UI/UX (può usare stato persistito) |
-| #10 | #01, #02, #03, #04, #07 | Rendering (disegna tutto il mondo) |
-| #11 | Tutti i precedenti | Test suite completa |
-| #12 | Tutti i precedenti | Documentazione completa |
+| Req | Dipende da (Locale) | Implementa | GitHub Link |
+|-----|---------------------|------------|-------------|
+| #02 | - | Modello base mondo/isole | [#15](https://github.com/Simone-io/Atlante-delle-Isole-MVP/issues/15) |
+| #03 | #02 | Configurazione mondo e nucleo | [#16](https://github.com/Simone-io/Atlante-delle-Isole-MVP/issues/16) |
+| #04 | #02, #03 | Creazione isole (usa modello) | [#17](https://github.com/Simone-io/Atlante-delle-Isole-MVP/issues/17) |
+| #05 | #02, #04 | Proiezioni mappa sincronizzate | [#18](https://github.com/Simone-io/Atlante-delle-Isole-MVP/issues/18) |
+| #06 | #02, #03 | Movimento con seed (usa modello) | [#19](https://github.com/Simone-io/Atlante-delle-Isole-MVP/issues/19) |
+| #07 | #03, #05, #06 | Vincoli gusci e bordi | [#20](https://github.com/Simone-io/Atlante-delle-Isole-MVP/issues/20) |
+| #08 | #03, #06, #07 | Collisioni (usa modello + movimento) | [#21](https://github.com/Simone-io/Atlante-delle-Isole-MVP/issues/21) |
+| #09 | #04, #08 | Fasci grafici opzionali | [#22](https://github.com/Simone-io/Atlante-delle-Isole-MVP/issues/22) |
+| #10 | #04, #07, #08, #09 | Storico linea tempo (usa creazione + vincoli + collisioni + fasci) | [#23](https://github.com/Simone-io/Atlante-delle-Isole-MVP/issues/23) |
+| #11 | #07, #09, #10 | Salvataggio persistenza | [#24](https://github.com/Simone-io/Atlante-delle-Isole-MVP/issues/24) |
 
 ---
 
@@ -307,9 +305,31 @@ Il sistema deve includere documentazione completa:
 
 Questa specifica rappresenta la **fonte di verità** per tutti i requisiti funzionali del MVP Atlante delle Isole. Ogni implementazione deve:
 
-1. Rispettare i comportamenti definiti in ogni requisito
+1. Rispettare i comportamenti definiti in ogni requisito (vedere tabella "Matrice di Dipendenza tra Requisiti" per le dipendenze)
 2. Seguire i vincoli architetturali e di persistenza
 3. Garantire il determinismo dove richiesto
 4. Mantenere la copertura test >80%
 
 Per qualsiasi ambiguità, riferirsi a questa specifica prima di procedere con implementazioni o modifiche.
+
+---
+
+## Mappatura GitHub → Locale
+
+Questa specifica utilizza i numeri di issue GitHub (#15-#26) come identificatori ufficiali. Il repository locale usa una numerazione logica sequenziale (#02-#11) per i requisiti funzionali, che mappano così:
+
+| GitHub | Locale | Titoli |
+|--------|--------|--------|
+| #15 | #02 | Modello del mondo e delle isole |
+| #16 | #03 | Configurazione del mondo e del nucleo |
+| #17 | #04 | Creazione e modifica delle isole |
+| #18 | #05 | Proiezioni sincronizzate della mappa |
+| #19 | #06 | Avanzamento del turno e casualità con seed |
+| #20 | #07 | Vincoli dei gusci e passaggio ai bordi |
+| #21 | #08 | Collisioni e deviazione delle isole |
+| #22 | #09 | Fasci grafici attorno alle sagome |
+| #23 | #10 | Storico e linea del tempo in sola lettura |
+| #24 | #11 | Salvataggio, apertura e scambio del mondo |
+| - | #12 | Verifica dei flussi MVP su Windows (IN PROGRESS) |
+
+**Nota:** L'issue #15 (Creare la memoria di progetto per OpenCode) è già completata e non appare nella matrice di dipendenza.
