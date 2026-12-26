@@ -1,0 +1,14 @@
+# Artefatti Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Coverage
+.coverage
+.coverage.*
+htmlcov/
+
+# Virtual environment
+.venv/
+venv/

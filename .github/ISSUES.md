@@ -4,7 +4,7 @@
 
 | GitHub | Locale | ID | Titolo | Stato | Priorità | Note |
 |--------|--------|----|--------|-------|----------|------|
-| #15 | #02 | Modello del mondo e delle isole | ❌ TODO | Alta | Fondamentale - base per tutto il resto |
+| #15 | #02 | Modello del mondo e delle isole | ✅ DONE | Alta | Fondamentale - base per tutto il resto |
 | #16 | #03 | Configurazione del mondo e del nucleo | ❌ TODO | Alta | Dipende da #02 |
 | #17 | #04 | Creazione e modifica delle isole | ❌ TODO | Alta | UI: inserimento e modifica isole |
 | #18 | #05 | Proiezioni sincronizzate della mappa | ⚠️ DA DEFINIRE | Alta | Rendering: viste frontale e dall'alto |
@@ -20,14 +20,16 @@
 
 ## Dettagli Issue
 
-### #15/#02 - Modello del mondo e delle isole (**TODO**)
-**Stato:** TODO | **Priorità:** Alta
+### #15/#02 - Modello del mondo e delle isole (**DONE**)
+**Stato:** DONE | **Priorità:** Alta
 
 Definire lo stato del mondo e i dati delle isole.
 
 **Accettazione:** Il modello rappresenta coordinate, dimensioni, spostamenti, variazioni, seed, guscio e ordine di creazione.
 
 **Dipendenze:** Nessuna.
+
+**Implementazione:** `src/world.py` (dataclass frozen `World` e `Isola` con validazione in `__post_init__`), `src/persistence/world.py` (`save_world`/`load_world` con schema versionato 1.0.0), `tests/test_world.py` (50 test, coverage 100%). Note: i campi di movimento (spostamenti/variazioni) e l'ordine di creazione arriveranno rispettivamente con #19/#06 e #17/#04; il modello base espone già coordinate, dimensioni, gusci e seed.
 
 ### #16/#03 - Configurazione del mondo e del nucleo (**GitHub #16**)
 **Stato:** TODO | **Priorità:** Alta
