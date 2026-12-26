@@ -11,6 +11,7 @@ Vincoli principali:
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 
 
@@ -79,6 +80,14 @@ class Isola:
         raggio: Raggio dell'isola, deve essere positivo (> 0).
         seed: Seed intero POSITIVO (> 0) per il determinismo; mai zero o
             negativo (product-spec #06). Default 42.
+        velocita: Velocità scalare di spostamento (>= 0); la direzione governa
+            l'angolo di moto (product-spec #01 "variazioni", #03 movimento).
+        direzione: Angolo di direzione in gradi; valori non normalizzati sono
+            ammessi (la normalizzazione spetta al movimento, issue #19/#06).
+        guscio: Indice del guscio concentrico assegnato all'isola (>= 0),
+            impostato dal master (issue #17/#04); None se non ancora assegnato.
+        ordine_creazione: Posizione sequenziale di creazione dell'isola
+            (>= 0, product-spec #01 "ordine creazione"); None se non assegnato.
     """
 
     id: str
@@ -87,6 +96,10 @@ class Isola:
     y: float
     raggio: float
     seed: int = 42
+    velocita: float = 0.0
+    direzione: float = 0.0
+    guscio: int | None = None
+    ordine_creazione: int | None = None
 
     def __post_init__(self) -> None:
         """Valida gli attributi secondo i vincoli della product-spec #01/#02."""
@@ -114,3 +127,51 @@ class Isola:
             raise TypeError("Seed deve essere intero POSITIVO (> 0)")
         if self.seed <= 0:
             raise ValueError("Seed deve essere intero POSITIVO (> 0)")
+
+        # Variazioni per lo spostamento (product-spec #01/#03)
+        if not _is_number(self.velocita):
+            raise TypeError("La velocità deve essere un numero")
+        if self.velocita < 0:
+            raise ValueError("Velocità non può essere negativa (>= 0)")
+
+        if not _is_number(self.direzione):
+            raise TypeError("La direzione deve essere un numero")
+
+        # Guscio assegnato: indice intero >= 0 oppure None (non ancora assegnato)
+        if self.guscio is not None:
+            if isinstance(self.guscio, bool) or not isinstance(self.guscio, int):
+                raise TypeError("Il guscio deve essere un intero >= 0 o None")
+            if self.guscio < 0:
+                raise ValueError("Il guscio deve essere un indice >= 0")
+
+        # Ordine di creazione sequenziale (product-spec #01)
+        if self.ordine_creazione is not None:
+            if isinstance(self.ordine_creazione, bool) or not isinstance(
+                self.ordine_creazione, int
+            ):
+                raise TypeError("L'ordine di creazione deve essere un intero >= 0 o None")
+            if self.ordine_creazione < 0:
+                raise ValueError("L'ordine di creazione deve essere >= 0")
+
+
+def determina_guscio(isola: Isola, world: World) -> int | None:
+    """Deriva l'indice del guscio in cui cade il centro dell'isola.
+
+    Regola deterministica (product-spec #01): l'isola appartiene al primo
+    guscio il cui raggio è maggiore o uguale alla distanza del centro
+    dell'isola dal centro del mondo. Se la distanza supera tutti i raggi dei
+    gusci, restituisce ``None`` (l'isola è fuori dai gusci ma eventualmente
+    ancora dentro ``radius_outer``).
+
+    Args:
+        isola: L'isola di cui si vuole determinare il guscio.
+        world: Il mondo contenente i gusci concentrici e il centro.
+
+    Returns:
+        L'indice del guscio (0-based) oppure None se oltre l'ultimo guscio.
+    """
+    distanza = math.hypot(isola.x - world.x, isola.y - world.y)
+    for indice, raggio in enumerate(world.shells):
+        if distanza <= raggio:
+            return indice
+    return None

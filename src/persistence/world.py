@@ -17,7 +17,8 @@ if TYPE_CHECKING:  # solo per i type hint, non importato a runtime
     from src.world import Isola, World
 
 #: Versione corrente dello schema di persistenza (semantica).
-SCHEMA_VERSION = "1.0.0"
+#: 1.1.0: aggiunti campi variazioni/guscio/ordine_creazione a Isola (#15/#02).
+SCHEMA_VERSION = "1.1.0"
 
 #: Campi obbligatori alla radice di ogni file di stato del mondo.
 CAMPI_OBBLIGATORI = ("version", "timestamp", "schema", "data")

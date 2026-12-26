@@ -18,8 +18,8 @@ from pathlib import Path
 
 import pytest
 
-from src.persistence.world import load_world, save_world
-from src.world import Isola, World
+from src.persistence.world import SCHEMA_VERSION, load_world, save_world
+from src.world import Isola, World, determina_guscio
 
 
 # ---------------------------------------------------------------------------
@@ -245,6 +245,131 @@ class TestIsolaValidazione:
 
 
 # ---------------------------------------------------------------------------
+# Isola — variazioni, guscio e ordine di creazione (product-spec #01)
+# ---------------------------------------------------------------------------
+
+
+class TestIsolaVariazioniEGuscio:
+    """Test sui campi 'spostamenti/variazioni, guscio e ordine di creazione'.
+
+    L'accettazione di #15/#02 richiede che il modello rappresenti anche:
+    velocità, direzione (variazioni), guscio assegnato e ordine di creazione.
+    """
+
+    def test_variazioni_default(self):
+        isola = Isola(id="i1", nome="A", x=0.0, y=0.0, raggio=1.0)
+        assert isola.velocita == 0.0
+        assert isola.direzione == 0.0
+        assert isola.guscio is None
+        assert isola.ordine_creazione is None
+
+    def test_variazioni_custom(self):
+        # Schema JSON product-spec: velocita e direzione sono float
+        isola = Isola(
+            id="i1", nome="A", x=0.0, y=0.0, raggio=1.0, velocita=2.0, direzione=45.0
+        )
+        assert isola.velocita == 2.0
+        assert isola.direzione == 45.0
+
+    def test_velocita_negativa_non_valida(self):
+        # La velocità scalare non può essere negativa (la direzione governa l'angolo)
+        with pytest.raises(ValueError, match="[Vv]elocità"):
+            Isola(id="i1", nome="A", x=0.0, y=0.0, raggio=1.0, velocita=-1.5)
+
+    def test_velocita_non_numerica_type_error(self):
+        with pytest.raises(TypeError):
+            Isola(id="i1", nome="A", x=0.0, y=0.0, raggio=1.0, velocita="veloce")  # type: ignore[arg-type]
+
+    def test_direzione_non_numerica_type_error(self):
+        with pytest.raises(TypeError):
+            Isola(id="i1", nome="A", x=0.0, y=0.0, raggio=1.0, direzione="nord")  # type: ignore[arg-type]
+
+    def test_direzione_accetta_valori_fuori_da_0_360(self):
+        # Angoli non normalizzati sono ammessi: la normalizzazione spetta al movimento (#19/#06)
+        isola = Isola(id="i1", nome="A", x=0.0, y=0.0, raggio=1.0, direzione=-90.0)
+        assert isola.direzione == -90.0
+
+    def test_guscio_valido(self):
+        # Il master assegna il guscio (issue #17/#04): indice >= 0
+        isola = Isola(id="i1", nome="A", x=0.0, y=0.0, raggio=1.0, guscio=2)
+        assert isola.guscio == 2
+
+    def test_guscio_negativo_non_valido(self):
+        with pytest.raises(ValueError, match="[Gg]uscio"):
+            Isola(id="i1", nome="A", x=0.0, y=0.0, raggio=1.0, guscio=-1)
+
+    def test_guscio_non_intero_type_error(self):
+        with pytest.raises(TypeError):
+            Isola(id="i1", nome="A", x=0.0, y=0.0, raggio=1.0, guscio=1.5)  # type: ignore[arg-type]
+
+    def test_ordine_creazione_valido(self):
+        isola = Isola(
+            id="i1", nome="A", x=0.0, y=0.0, raggio=1.0, ordine_creazione=3
+        )
+        assert isola.ordine_creazione == 3
+
+    def test_ordine_creazione_zero_valido(self):
+        # Boundary: l'ordine parte da 0 (primo elemento creato)
+        isola = Isola(
+            id="i1", nome="A", x=0.0, y=0.0, raggio=1.0, ordine_creazione=0
+        )
+        assert isola.ordine_creazione == 0
+
+    def test_ordine_creazione_negativo_non_valido(self):
+        with pytest.raises(ValueError, match="creazione"):
+            Isola(id="i1", nome="A", x=0.0, y=0.0, raggio=1.0, ordine_creazione=-1)
+
+    def test_ordine_creazione_non_intero_type_error(self):
+        with pytest.raises(TypeError):
+            Isola(
+                id="i1", nome="A", x=0.0, y=0.0, raggio=1.0, ordine_creazione="primo"
+            )  # type: ignore[arg-type]
+
+
+# ---------------------------------------------------------------------------
+# determina_guscio — derivazione del guscio dalla posizione (product-spec #01)
+# ---------------------------------------------------------------------------
+
+
+class TestDeterminaGuscio:
+    """L'isola a distanza d dal centro appartiene al primo guscio con raggio >= d."""
+
+    def _mondo(self):
+        return World(x=0.0, y=0.0, radius_outer=500.0, shells=[10.0, 20.0, 30.0])
+
+    def test_centro_mondo_nel_primo_guscio(self):
+        isola = Isola(id="i1", nome="A", x=0.0, y=0.0, raggio=1.0)
+        assert determina_guscio(isola, self._mondo()) == 0
+
+    def test_dentro_il_primo_guscio(self):
+        # Boundary: distanza <= raggio del guscio → appartiene a quel guscio
+        isola = Isola(id="i1", nome="A", x=5.0, y=5.0, raggio=1.0)  # d ≈ 7.07 ≤ 10
+        assert determina_guscio(isola, self._mondo()) == 0
+
+    def test_tra_primo_e_secondo_guscio(self):
+        isola = Isola(id="i1", nome="A", x=15.0, y=0.0, raggio=1.0)  # 10 < 15 ≤ 20
+        assert determina_guscio(isola, self._mondo()) == 1
+
+    def test_boundary_esattamente_sul_raggio_del_guscio(self):
+        isola = Isola(id="i1", nome="A", x=20.0, y=0.0, raggio=1.0)  # d == 20 → guscio 1
+        assert determina_guscio(isola, self._mondo()) == 1
+
+    def test_terzo_guscio(self):
+        isola = Isola(id="i1", nome="A", x=0.0, y=25.0, raggio=1.0)  # 20 < 25 ≤ 30
+        assert determina_guscio(isola, self._mondo()) == 2
+
+    def test_oltre_tutti_i_gusci_restituisce_none(self):
+        isola = Isola(id="i1", nome="A", x=100.0, y=0.0, raggio=1.0)  # d > 30
+        assert determina_guscio(isola, self._mondo()) is None
+
+    def test_usa_il_centro_del_mondo(self):
+        # Le distanze sono relative al centro del mondo (world.x, world.y)
+        mondo = World(x=10.0, y=0.0, radius_outer=500.0, shells=[10.0, 20.0, 30.0])
+        isola = Isola(id="i1", nome="A", x=15.0, y=0.0, raggio=1.0)  # d = 5 ≤ 10
+        assert determina_guscio(isola, mondo) == 0
+
+
+# ---------------------------------------------------------------------------
 # Determinismo (preparazione per Issue #19/#06)
 # ---------------------------------------------------------------------------
 
@@ -303,7 +428,7 @@ class TestPersistenza:
 
         loaded = load_world(str(out))
         assert set(loaded.keys()) >= {"version", "timestamp", "schema", "data"}
-        assert loaded["version"] == "1.0.0"
+        assert loaded["version"] == SCHEMA_VERSION
 
     def test_timestamp_iso_parseabile(self, tmp_path):
         world, islands = self._mondo_esempio()
@@ -377,4 +502,4 @@ class TestPersistenza:
         world, islands = self._mondo_esempio()
         out = Path(tmp_path) / "esiste.json"
         save_world(world, islands, str(out))
-        assert load_world(str(out))["version"] == "1.0.0"
+        assert load_world(str(out))["version"] == SCHEMA_VERSION
