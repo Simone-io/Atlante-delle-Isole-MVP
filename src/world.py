@@ -16,8 +16,17 @@ from dataclasses import dataclass, field
 
 
 def _is_number(value: object) -> bool:
-    """True se value è un numero reale (int o float, esclusi i bool)."""
-    return isinstance(value, (int, float)) and not isinstance(value, bool)
+    """True se value è un numero reale finito (int o float, esclusi i bool).
+
+    NaN e infinito vengono rifiutati esplicitamente: sfuggono ai confronti di
+    range (``NaN <= 0`` è sempre False) e minerebbero il determinismo della
+    simulazione (product-spec #06).
+    """
+    if isinstance(value, bool):
+        return False
+    if not isinstance(value, (int, float)):
+        return False
+    return math.isfinite(value)
 
 
 @dataclass(frozen=True)

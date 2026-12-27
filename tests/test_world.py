@@ -134,6 +134,25 @@ class TestWorldValidazione:
         with pytest.raises(ValueError, match="[Ss]eed"):
             World(x=0.0, y=0.0, radius_outer=100.0, seed=-42)
 
+    def test_coordinata_nan_non_valida(self):
+        # NaN sfugge ai confronti di range: va rifiutato esplicitamente
+        with pytest.raises((TypeError, ValueError)):
+            World(x=float("nan"), y=0.0, radius_outer=100.0)
+
+    def test_radius_outer_infinito_non_valido(self):
+        # inf passa il confronto > 0 ma produce geometria invalida
+        with pytest.raises((TypeError, ValueError)):
+            World(x=0.0, y=0.0, radius_outer=float("inf"))
+
+    def test_shell_nan_non_valida(self):
+        with pytest.raises((TypeError, ValueError)):
+            World(x=0.0, y=0.0, radius_outer=100.0, shells=[float("nan")])
+
+    def test_coordinata_bool_non_valida(self):
+        # bool è sottotipo di int: deve essere escluso esplicitamente dalle coordinate
+        with pytest.raises(TypeError):
+            World(x=True, y=0.0, radius_outer=100.0)  # type: ignore[arg-type]
+
 
 # ---------------------------------------------------------------------------
 # Isola — happy path
@@ -216,6 +235,20 @@ class TestIsolaValidazione:
     def test_raggio_negativo_non_valido(self):
         with pytest.raises(ValueError, match="[Rr]aggio"):
             Isola(id="i1", nome="A", x=0.0, y=0.0, raggio=-2.5)
+
+    def test_raggio_nan_non_valido(self):
+        # NaN passa i confronti di range: va rifiutato esplicitamente
+        with pytest.raises((TypeError, ValueError)):
+            Isola(id="i1", nome="A", x=0.0, y=0.0, raggio=float("nan"))
+
+    def test_velocita_nan_non_valida(self):
+        # NaN si propaga nei calcoli di movimento (#19/#06): vietato nel modello
+        with pytest.raises((TypeError, ValueError)):
+            Isola(id="i1", nome="A", x=0.0, y=0.0, raggio=1.0, velocita=float("nan"))
+
+    def test_direzione_infinita_non_valida(self):
+        with pytest.raises((TypeError, ValueError)):
+            Isola(id="i1", nome="A", x=0.0, y=0.0, raggio=1.0, direzione=float("inf"))
 
     def test_seed_zero_non_valido(self):
         # Determinismo: seed intero POSITIVO obbligatorio (> 0), zero escluso
