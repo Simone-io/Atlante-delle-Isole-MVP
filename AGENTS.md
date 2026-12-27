@@ -133,7 +133,7 @@ GitHub usa numerazione sequenziale (#15-#26), il repo locale usa numerazione log
 
 | GitHub | Locale | ID | Titolo | Stato | Priorità | Note |
 |--------|--------|----|--------|-------|----------|------|
-| #15 | #02 | Modello del mondo e delle isole | ❌ TODO | Alta | Fondamentale - base per tutto il resto |
+| #15 | #02 | Modello del mondo e delle isole | ✅ DONE | Alta | Fondamentale - base per tutto il resto |
 | #16 | #03 | Configurazione del mondo e del nucleo | ⏳ DA DEFINIRE | Alta | Dipende da #02 |
 | #17 | #04 | Creazione e modifica delle isole | ⏳ DA DEFINIRE | Alta | UI: inserimento e modifica |
 | #18 | #05 | Proiezioni sincronizzate della mappa | ⚠️ DA DEFINIRE | Alta | Rendering: viste frontale e dall'alto |

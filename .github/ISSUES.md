@@ -4,7 +4,7 @@
 
 | GitHub | Locale | ID | Titolo | Stato | Priorità | Note |
 |--------|--------|----|--------|-------|----------|------|
-| #15 | #02 | Modello del mondo e delle isole | ❌ TODO | Alta | Fondamentale - base per tutto il resto |
+| #15 | #02 | Modello del mondo e delle isole | ✅ DONE | Alta | Fondamentale - base per tutto il resto |
 | #16 | #03 | Configurazione del mondo e del nucleo | ❌ TODO | Alta | Dipende da #02 |
 | #17 | #04 | Creazione e modifica delle isole | ❌ TODO | Alta | UI: inserimento e modifica isole |
 | #18 | #05 | Proiezioni sincronizzate della mappa | ⚠️ DA DEFINIRE | Alta | Rendering: viste frontale e dall'alto |
@@ -20,14 +20,16 @@
 
 ## Dettagli Issue
 
-### #15/#02 - Modello del mondo e delle isole (**TODO**)
-**Stato:** TODO | **Priorità:** Alta
+### #15/#02 - Modello del mondo e delle isole (**DONE**)
+**Stato:** DONE | **Priorità:** Alta
 
 Definire lo stato del mondo e i dati delle isole.
 
 **Accettazione:** Il modello rappresenta coordinate, dimensioni, spostamenti, variazioni, seed, guscio e ordine di creazione.
 
 **Dipendenze:** Nessuna.
+
+**Implementazione:** `src/world.py` (dataclass frozen `World` e `Isola` con validazione in `__post_init__`, più helper `determina_guscio`), `src/persistence/world.py` (`save_world`/`load_world` con schema versionato 1.1.0), `tests/test_world.py` (70 test, coverage 100%). Il modello rappresenta: coordinate, dimensioni (radius_outer/raggio), gusci concentrici ordinati, seed intero positivo (mondo e isola), variazioni per lo spostamento (velocità ≥ 0, direzione in gradi), guscio assegnato (indice ≥ 0 o None, derivabile dalla posizione con `determina_guscio`) e ordine di creazione sequenziale. La logica di movimento arriva con #19/#06, i flussi di assegnazione master con #17/#04.
 
 ### #16/#03 - Configurazione del mondo e del nucleo (**GitHub #16**)
 **Stato:** TODO | **Priorità:** Alta

@@ -1,0 +1,7 @@
+# Configurazione coverage per Atlante delle Isole (Issue #15/#02)
+# Misura solo il codice sorgente in src/ (target >80% da AGENTS.md)
+[run]
+source = src
+
+[report]
+show_missing = true
