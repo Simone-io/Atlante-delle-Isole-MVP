@@ -16,6 +16,7 @@ Questo documento registra le decisioni architetturali prese durante lo sviluppo 
 **Decisione:** Formato JSON con schema versionato  
 **Motivazione:** Leggibilità umana, facile debug, compatibilità cross-platform, supporta import/export semplice.  
 **Schema (D10):** `settings{width, depth, radius, shells[115,205,285], collision_enabled, guides_visible}` + `current_turn` + `islands` + `turn_history`. Gli `obstacles` statici della vecchia spec sono **rimossi**: se servirà un ostacolo lo si modellerà come isola con velocità 0.  
+**Versione schema:** target **2.0.0** — breaking change rispetto allo schema attuale (`SCHEMA_VERSION = "1.1.0"` in `src/persistence/world.py`); gli esempi nei doc che riportano `"version": "1.0"` riprendono la numerazione del design doc (fonte storica), non il target di migrazione.  
 **Impatto:** Salvataggio stato mondo persistente anche senza server, valido per backup e trasferimento dati.
 
 ### Determinismo
@@ -48,6 +49,17 @@ Questo documento registra le decisioni architetturali prese durante lo sviluppo 
 ### Fasci Grafici: Stato Unico di Blocco (issue #27, D9)
 **Decisione:** Se il tratto diretto è ostruito ma esiste un percorso, il fascio aggira le altre sagome con il percorso più breve e appare **grigio interrotto con gap** nel punto d'interruzione. Lo stato "nessun percorso = grigio fermo all'ostacolo" è **RIMOSSO** (in geometria 3D praticamente irraggiungibile). Il fascio non influenza il movimento.
 
+### Proiezioni Ortogonali Sincronizzate (issue #27, D2)
+**Decisione:** Due proiezioni ortogonali sincronizzate che rappresentano lo stesso stato tridimensionale: vista frontale X/Y + vista dall'alto X/Z.  
+**Impatto:** La scelta implementativa del rendering (Canvas vs SVG generato) resta aperta — vedi "Da Definire" più avanti.
+
+### Cerchi Guida (issue #27, D8)
+**Decisione:** `guides_visible` presente nello schema JSON + checkbox UI per attivarli/disattivarli.  
+**Vincolo:** La visibilità dei cerchi guida **non influenza la simulazione** (solo visualizzazione).
+
+### Numerazione Issues (issue #27, D11)
+**Decisione:** La numerazione del second brain è corretta: GitHub #15–#25 ↔ locale #02–#12. Il design doc usa ID interni 01–11 con lo stesso ordine; la mappatura si fa per uguaglianza dei titoli (design N ↔ locale #(N+1)). `create-issues.sh` è allineato ai numeri GitHub reali via matching dei titoli, mantenendo l'ID interno del design doc nel body.
+
 ---
 
 ## ⚠️ Da Definire
@@ -78,3 +90,4 @@ Le decisioni contrassegnate con ⚠️ devono essere risolte prima dell'implemen
 |----------|------|--------|-------------|
 | 1.0 | 2026-12-13 | - | Creazione iniziale - decisioni confermate + da definire |
 | 2.0 | 2026-12-28 | - | Issue #27: stack Flet (D3), modello 3D (D1), movimento per asse (D4), collisioni all'arrivo (D5), deviazione (D6), nucleo (D7), fasci (D9), schema D10; riferimenti issue corretti |
+| 2.1 | 2026-12-28 | - | Review PR #28: aggiunte voci esplicite D2/D8/D11; precisazione versione schema D10 = 2.0.0 (breaking change vs 1.1.0) |

@@ -63,10 +63,10 @@ source venv/bin/activate  # Linux/Mac
 # o: venv\Scripts\activate  # Windows
 
 # Installa dipendenze
-pip install flet svglib pillow
+pip install flet
 
 # Avvia l'applicazione (quando implementata)
-python src/main.py
+python -m src.main
 ```
 
 ## 📋 Stato Attuale

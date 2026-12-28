@@ -221,11 +221,11 @@ Validazione end-to-end sul sistema target (Windows):
 
 ## Schema dello Stato del Mondo (JSON)
 
-Schema approvato dal design doc e dalla decisione D10 (issue #27):
+Schema approvato dal design doc e dalla decisione D10 (issue #27). La versione target è **2.0.0**: è una breaking change rispetto allo schema attuale (`SCHEMA_VERSION = "1.1.0"` in `src/persistence/world.py`), quindi non si riparte da "1.0" come nel design doc (fonte storica):
 
 ```json
 {
-  "version": "1.0",
+  "version": "2.0.0",
   "settings": {
     "width": 1000,
     "depth": 620,

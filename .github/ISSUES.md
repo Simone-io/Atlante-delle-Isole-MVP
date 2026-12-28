@@ -31,9 +31,9 @@ Definire lo stato del mondo e i dati delle isole.
 
 **Dipendenze:** Nessuna.
 
-**Implementazione:** `src/world.py` (dataclass frozen `World` e `Isola` con validazione in `__post_init__`, più helper `determina_guscio`), `src/persistence/world.py` (`save_world`/`load_world` con schema versionato 1.1.0), `tests/test_world.py` (70 test, coverage 100%).
+**Implementazione:** `src/world.py` (dataclass frozen `World` e `Isola` con validazione in `__post_init__`, più helper `determina_guscio`), `src/persistence/world.py` (`save_world`/`load_world` con schema versionato 1.1.0), `tests/test_world.py` (77 test, coverage 100%).
 
-**⚠️ Nota issue #27 (D1):** la issue è stata riaperta — il modello attuale è 2D circolare (`radius_outer` + gusci `[x,y]`) ma il design doc richiede un mondo **3D** (width/depth, isole con posizione XYZ e dimensioni L/H/D). L'implementazione va rifatta; vedi [issue #27](https://github.com/Simone-io/Atlante-delle-Isole-MVP/issues/27) e la sezione "Aggiornamento 2026-12-28" nel body di questa issue.
+**⚠️ Nota issue #27 (D1):** la issue è stata riaperta — il modello attuale è 2D circolare (`radius_outer` + gusci `[x,y]`) ma il design doc richiede un mondo **3D** (width/depth, isole con posizione XYZ e dimensioni L/H/D). L'implementazione va rifatta; vedi [issue #27](https://github.com/Simone-io/Atlante-delle-Isole-MVP/issues/27) (decisione D1 e commenti).
 
 ### #16/#03 - Configurazione del mondo e del nucleo (**GitHub #16**)
 **Stato:** TODO | **Priorità:** Alta

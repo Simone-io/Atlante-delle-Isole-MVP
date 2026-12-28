@@ -64,13 +64,13 @@ class Isola:
 ### Persistenza JSON
 
 File di stato mondo devono includere:
-- `version`: stringa semantica (es. `"1.0"`)
+- `version`: stringa semantica (es. `"2.0.0"` per lo schema D10)
 - Schema del design doc (D10, issue #27): `settings` + `current_turn` + `islands` + `turn_history`
 
-Esempio (schema approvato dalla decisione D10, issue #27):
+Esempio (schema approvato dalla decisione D10, issue #27; breaking change rispetto allo schema attuale `SCHEMA_VERSION = "1.1.0"` in `src/persistence/world.py` → target versione **2.0.0**):
 ```json
 {
-  "version": "1.0",
+  "version": "2.0.0",
   "settings": {
     "width": 1000,
     "depth": 620,
