@@ -26,9 +26,9 @@ Questo documento descrive lo stato corrente del progetto **Atlante delle Isole**
 - `docs/product-spec.md` - Specifica prodotto v2.0.0 (fonte di verità, riconciliata con #27)
 - `docs/decisions.md` - Decisioni architetturali
 - `docs/plans/2026-12-07-Atlante-delle-Isole-MVP-design.md` - Design doc approvato (fonte per il modello di dominio)
-- `src/world.py` - Modello `World` e `Isola` (dataclass frozen, validazione in `__post_init__`) — **⚠️ modello 2D, da rifare in 3D** (issue #15 riaperta, D1)
-- `src/persistence/world.py` - `save_world`/`load_world` con schema versionato — **⚠️ schema da allineare a D10**
-- `tests/test_world.py` - Test suite (77 test, coverage 100%)
+- `src/world.py` - Modello `World` 3D e `Isola` (dataclass frozen, validazione in `__post_init__`) — **✅ rifatto in 3D** (issue #15 completata, D1)
+- `src/persistence/world.py` - `save_world`/`load_world` con schema v2.0.0 flat (D10) — **✅ allineato**
+- `tests/test_world.py` - Test suite (80 test, coverage 100%)
 
 ### Cartelle Principali
 ```
@@ -53,7 +53,7 @@ Atlante-delle-Isole-MVP/
 
 | Issue (GitHub) | Issue (Locale) | Titolo | Stato | Note |
 |-----------------|----------------|--------|-------|------|
-| #15 | #02 | Modello mondo e isole | 🔄 **RIAPERTA** | Implementata in 2D ma errata: va rifatta in 3D (D1, issue #27) |
+| #15 | #02 | Modello mondo e isole | ✅ **DONE** | Rifatto in 3D (D1): World/Isola + schema persistenza v2.0.0 (D10), 80 test coverage 100% |
 | #16 | #03 | Configurazione mondo e nucleo | ❌ TODO | Dipende da #15/#02; aggiungere nucleo allo schema (D7) |
 | #17 | #04 | Creazione e modifica delle isole | ❌ TODO | UI: inserimento e modifica |
 | #18 | #05 | Proiezioni sincronizzate della mappa | ⚠️ DA DEFINIRE | Due proiezioni ortogonali X/Y + X/Z (D2); ripristinata in product-spec |
@@ -69,17 +69,17 @@ Atlante-delle-Isole-MVP/
 
 ## Lavoro Verificato
 
-- **PR #26 (mergeata 2026-12-27):** modello `World`/`Isola` + persistenza JSON + test suite (77 test, coverage 100%). **Attenzione:** il modello è 2D circolare (`radius_outer`, gusci `[x,y]`, velocità/direzione angolare) ma la issue #27 ha stabilito che il modello corretto è **3D** (width/depth, posizione XYZ, dimensioni L/H/D, spostamento per asse). La issue #15 è stata riaperta: l'implementazione va rifatta prima di procedere con le issue successive.
+- **PR #26 (mergeata 2026-12-27):** modello `World`/`Isola` + persistenza JSON + test suite (77 test, coverage 100%). Il modello era 2D circolare (`radius_outer`, gusci `[x,y]`, velocità/direzione angolare): errato rispetto al design doc.
 - **Issue #27 (riconciliazione requisiti):** decisioni D1–D11 definite; correzioni documentali applicate (product-spec v2.0.0, ISSUES.md, handoff.md, README.md, decisions.md, create-issues.sh, AGENTS.md).
+- **Rifacimento modello 3D (issue #15, post-#27):** `src/world.py` riscritto con modello 3D (`World`: width/depth, radius nucleo 47, shells [115,205,285], collision_enabled, guides_visible; `Isola`: posizione XYZ, dimensioni L/H/D, spostamento base per asse ± variazione max opzionale, seed, guscio, ordine di creazione — rimossi `id`, `raggio`, `velocita`/`direzione` e seed del mondo); `src/persistence/world.py` riscritto con schema v2.0.0 flat D10 (`settings` + `current_turn` + `islands` + `turn_history`, senza obstacles; i file 1.x vengono rifiutati); `determina_guscio` adattato alla distanza 3D dall'origine. Test suite riscritta: 80 test, coverage 100%.
 
 ---
 
 ## Blocchi Identificati
 
-### 🔴 Blocco Critico: modello 3D da rifare (#15/#02)
-**Descrizione:** `src/world.py` implementa il modello 2D sbagliato (radius_outer + gusci [x,y]). Il design doc richiede mondo 3D con width/depth, isole XYZ + L/H/D.  
-**Impatto:** tutte le issue successive (#16–#24) dipendono dal modello corretto.  
-**Azione Richiesta:** rifare `src/world.py` e la persistenza secondo D1/D10 (issue #27), con TDD.
+### ✅ Blocco Critico Risolto: modello 3D (#15/#02)
+**Descrizione:** `src/world.py` implementava il modello 2D sbagliato (radius_outer + gusci [x,y]). Il design doc richiede mondo 3D con width/depth, isole XYZ + L/H/D.
+**Esito:** rifatto in 3D secondo D1/D10 (issue #27) con TDD: `src/world.py`, `src/persistence/world.py` (schema v2.0.0) e `tests/test_world.py` (80 test, coverage 100%).
 
 ### 🟡 Punti Aperti
 - **Stack Flet:** nessun codice UI esiste ancora; il cambio JEV→Flet non ha costo di rifattorizzazione (D3)
@@ -89,14 +89,14 @@ Atlante-delle-Isole-MVP/
 
 ## Prossimo Lavoro
 
-### Priorità Assoluta: rifare il modello 3D (#15/#02, issue #27 D1)
+### Priorità: Issue #16/#03 Configurazione del mondo e del nucleo
 
-**Obiettivi:**
-1. Riscrivere `src/world.py` con modello 3D:
-   - `World`: width, depth, radius (nucleo), shells, collision_enabled, guides_visible
-   - `Isola`: nome, posizione XYZ, dimensioni L/H/D, spostamento base per asse, variazioni max opzionali, seed, guscio, ordine di creazione
-2. Allineare `src/persistence/world.py` allo schema D10 (`settings` + `current_turn` + `islands` + `turn_history`, senza obstacles)
-3. Aggiornare `tests/test_world.py` (TDD Red-Green)
+Il modello 3D (#15/#02) è completo: le issue successive possono procedere.
+
+**Obiettivi (da product-spec #16/#03):**
+1. UI Flet per configurare mappa (width/depth), nucleo (radius, default 47) e gusci
+2. `collision_enabled` attiva di default e disattivabile (D7); la collisione con il nucleo blocca solo se attivo
+3. Gli input non validi non vengono applicati
 
 **Conventions da Rispettare:**
 - ✅ Dataclass con `frozen=True` dove possibile
@@ -154,3 +154,4 @@ cat docs/decisions.md
 |----------|------|--------|-------------|
 | 1.0 | 2026-12-13 | - | Creazione iniziale - Wave 2 completato (decisions.md, handoff.md) |
 | 2.0 | 2026-12-28 | - | Allineamento issue #27: stato reale post-PR #26, stack Flet, modello 3D da rifare, riferimenti issue corretti |
+| 2.1 | 2026-12-28 | - | Issue #15 completata: modello 3D (D1) + schema persistenza v2.0.0 (D10), 80 test coverage 100%; prossimo lavoro = issue #16/#03 |

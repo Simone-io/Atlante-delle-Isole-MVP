@@ -6,7 +6,7 @@
 
 | GitHub | Locale | ID | Titolo | Stato | Priorità | Note |
 |--------|--------|----|--------|-------|----------|------|
-| #15 | #02 | Modello del mondo e delle isole | 🔄 RIAPERTA | Alta | Fondamentale - modello 2D errato, va rifatto in 3D (issue #27, D1) |
+| #15 | #02 | Modello del mondo e delle isole | ✅ DONE | Alta | Rifatto in 3D (D1): modello World/Isola + schema persistenza v2.0.0 (D10) |
 | #16 | #03 | Configurazione del mondo e del nucleo | ❌ TODO | Alta | Dipende da #02 |
 | #17 | #04 | Creazione e modifica delle isole | ❌ TODO | Alta | UI: inserimento e modifica isole |
 | #18 | #05 | Proiezioni sincronizzate della mappa | ⚠️ DA DEFINIRE | Alta | Rendering: viste frontale e dall'alto |
@@ -22,8 +22,8 @@
 
 ## Dettagli Issue
 
-### #15/#02 - Modello del mondo e delle isole (**RIAPERTA**)
-**Stato:** RIAPERTA | **Priorità:** Alta
+### #15/#02 - Modello del mondo e delle isole (**DONE**)
+**Stato:** DONE | **Priorità:** Alta
 
 Definire lo stato del mondo e i dati delle isole.
 
@@ -31,9 +31,9 @@ Definire lo stato del mondo e i dati delle isole.
 
 **Dipendenze:** Nessuna.
 
-**Implementazione:** `src/world.py` (dataclass frozen `World` e `Isola` con validazione in `__post_init__`, più helper `determina_guscio`), `src/persistence/world.py` (`save_world`/`load_world` con schema versionato 1.1.0), `tests/test_world.py` (77 test, coverage 100%).
+**Implementazione:** `src/world.py` (dataclass frozen `World` 3D — width/depth, radius nucleo, shells [115,205,285], collision_enabled, guides_visible — e `Isola` con posizione XYZ, dimensioni L/H/D, spostamento base per asse ± variazione, seed, guscio, ordine di creazione; più helper `determina_guscio` 3D), `src/persistence/world.py` (`save_world`/`load_world` con schema v2.0.0 flat D10: settings + current_turn + islands + turn_history, senza obstacles), `tests/test_world.py` (80 test, coverage 100%).
 
-**⚠️ Nota issue #27 (D1):** la issue è stata riaperta — il modello attuale è 2D circolare (`radius_outer` + gusci `[x,y]`) ma il design doc richiede un mondo **3D** (width/depth, isole con posizione XYZ e dimensioni L/H/D). L'implementazione va rifatta; vedi [issue #27](https://github.com/Simone-io/Atlante-delle-Isole-MVP/issues/27) (decisione D1 e commenti).
+**✅ Nota issue #27 (D1):** la issue era stata riaperta perché il modello PR #26 era 2D circolare (`radius_outer` + gusci `[x,y]`). Il rifacimento in 3D è completato: mondo con width/depth, isole con posizione XYZ e dimensioni L/H/D, spostamento per asse (D4), schema persistenza v2.0.0 (D10, breaking change rispetto a 1.1.0); vedi [issue #27](https://github.com/Simone-io/Atlante-delle-Isole-MVP/issues/27) (decisione D1 e commenti).
 
 ### #16/#03 - Configurazione del mondo e del nucleo (**GitHub #16**)
 **Stato:** TODO | **Priorità:** Alta

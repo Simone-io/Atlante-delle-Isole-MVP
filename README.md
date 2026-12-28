@@ -34,7 +34,7 @@ Atlante delle Isole è un'applicazione desktop per Windows che permette a un mas
 │   └── handoff.md          # Handoff document
 ├── src/                    # Codice sorgente Python
 │   ├── __init__.py        # Package init
-│   ├── world.py           # Modello World e Island (Issue #15 / #02 — da rifare in 3D, issue #27)
+│   ├── world.py           # Modello World e Isola 3D (Issue #15 / #02 — D1)
 │   └── persistence/       # Salvataggio/caricamento JSON con schema versionato
 ├── tests/                  # Test suite
 │   ├── __init__.py        # Package init
@@ -75,7 +75,7 @@ python -m src.main
 - ✅ **Configurazione OpenCode** — GitHub Copilot MCP server configurato
 - ✅ **Script issue management** — `create-issues.sh` allineato alle 11 issue del MVP (GitHub #15–#25)
 - ✅ **Riconciliazione requisiti** — Issue [#27](https://github.com/Simone-io/Atlante-delle-Isole-MVP/issues/27): decisioni D1–D11, product-spec v2.0.0
-- 🚧 **Implementazione codice** — Modello mondo/isole implementato (PR #26) ma in 2D: va rifatto in 3D (issue #15 riaperta, decisione D1)
+- ✅ **Modello mondo/isole 3D** — Issue #15 completata (decisione D1): `World` (width/depth, nucleo, gusci) e `Isola` (XYZ + L/H/D, spostamento per asse), schema persistenza v2.0.0 (D10), 80 test coverage 100%
 
 ## 🔍 Documentazione
 
