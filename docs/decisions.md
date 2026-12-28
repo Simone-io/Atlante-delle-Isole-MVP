@@ -111,6 +111,15 @@ Valori accettati oggi solo `{None, 50, 100}`; il tipo `int | None` è scelto per
 
 **Impatto:** documentazione; nessuna modifica al modello in questa revisione.
 
+### Follow-up review PR #30 — rifiniture API di configurazione (issue #16)
+**Decisione:** Quattro rifiniture emerse dalla seconda passata di review della PR #30:
+1. **`shells=[]` è ammesso e documentato:** senza gusci espliciti il "guscio esterno" implicito coincide con il limite orizzontale del mondo (`min(width/2, depth/2)`); le isole possono quindi occupare qualsiasi punto entro i confini. `gusci_fuori_mondo` restituisce lista vuota (nessun guscio esplicito può uscire).
+2. **`shells` e `guides_visible` keyword-only** in `World.__init__`: la forma posizionale legacy `(width, depth, radius, ...)` non viene più reinterpretata silenziosamente (il terzo posizionale era il raggio pre-PR); un errore di tipo esplicito sostituisce l'ambiguità.
+3. **Check `isinstance(shells, (list, tuple))`** in `World.__init__` e `aggiorna_configurazione`: un valore scalare produce un TypeError di dominio ("shells deve essere una lista di raggi") invece del grezzo `'float' object is not iterable`.
+4. **Ordine di validazione:** il conflitto tra le forme del nucleo (`nucleo=` vs `radius=`/`collision_enabled=`) è verificato **dopo** la validazione di width/depth/shells/guides, così gli errori sui campi di base hanno priorità sugli errori di forma del nucleo.
+
+**Impatto:** 4 test nuovi (totale 142), coverage 100%; nessuna modifica allo schema JSON.
+
 ---
 
 ## ⚠️ Da Definire
@@ -156,3 +165,4 @@ Le decisioni contrassegnate con ⚠️ devono essere risolte prima dell'implemen
 | 2.4 | 2026-12-28 | - | Issue #16 follow-up review: convenzione coordinate (mondo centrato nell'origine, confini X/Z inclusivi), controlli su isole in `aggiorna_configurazione` (`isole_fuori_mondo`), regola futura nucleo-primo-elemento; nota collisioni nucleo lasciata su issue #21 |
 | 2.5 | 2026-12-28 | - | Issue #16 review: precisata la regola nucleo-primo-elemento (riferimento esplicito alla lista `islands`, che oggi contiene solo isole); aggiunto il concetto di rescaling opzionale alla modifica di width/depth (gusci grafici + posizioni/spostamenti isole), senza funzione `guscio_fuori_mondo` |
 | 2.6 | 2026-12-28 | - | Issue #16 review: rimosso `isole_fuori_mondo`, aggiunta `gusci_fuori_mondo` (criterio `R > min(width/2, depth/2)`) usata da `aggiorna_configurazione` per rifiutare mondi troppo piccoli per i gusci; definite a livello documentale la meccanica dei gusci per #20 (`overtaking_limit` None|50|100, default 50 tranne esterno=100, `bypass_guscio`, raggio isola = metà diagonale, futura classe `Guscio`); default `width == depth` (mondo quadrato in pianta); concetto di rescaling spostato tra le cose da fare in futuro |
+| 2.7 | 2026-12-29 | - | Issue #16 review (seconda passata): `shells=[]` ammesso con guscio esterno implicito = limite del mondo; `shells`/`guides_visible` keyword-only in `World.__init__`; check `isinstance` su `shells` con messaggio di dominio; conflitto nucleo-vs-legacy rinviato dopo la validazione dei campi di base; typo docstring corretto |

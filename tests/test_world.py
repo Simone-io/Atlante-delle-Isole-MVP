@@ -196,6 +196,26 @@ class TestWorldValidazione:
         with pytest.raises(TypeError):
             World(width=1000.0, depth=620.0, guides_visible=1)  # type: ignore[arg-type]
 
+    def test_shells_non_iterabile_type_error(self):
+        # Un valore scalare al posto della lista deve produrre un errore di
+        # dominio esplicito, non "'float' object is not iterable"
+        with pytest.raises(TypeError, match="shells"):
+            World(width=1000.0, depth=620.0, shells=285.0)  # type: ignore[arg-type]
+
+    def test_shells_vuota_accettata_con_guscio_implicito(self):
+        # shells=[] è ammesso (decisions.md rev 2.7): il guscio esterno
+        # implicito coincide con il limite orizzontale del mondo, quindi
+        # nessun guscio esplicito può uscire dal mondo.
+        mondo = World(width=600.0, depth=600.0, shells=[])
+        assert mondo.shells == []
+        assert gusci_fuori_mondo(mondo) == []
+
+    def test_shells_e_guides_visible_keyword_only(self):
+        # shells/guides_visible sono keyword-only: la forma posizionale legacy
+        # (width, depth, radius, ...) non viene reinterpretata silenziosamente
+        with pytest.raises(TypeError):
+            World(1000.0, 620.0, [115.0])  # type: ignore[misc]
+
 
 # ---------------------------------------------------------------------------
 # Isola — happy path (modello 3D: XYZ + L/H/D, issue #27 D1)
@@ -662,13 +682,14 @@ class TestNucleo:
             Nucleo(raggio=-47.0)
 
     def test_raggio_nan_non_valido(self):
-        # NaN sfugge ai confronti di range: va rifiutato esplicitamente
-        with pytest.raises((TypeError, ValueError)):
+        # NaN sfugge ai confronti di range: va rifiutato esplicitamente.
+        # _is_number solleva sempre TypeError per valori non finiti.
+        with pytest.raises(TypeError, match="radius"):
             Nucleo(raggio=float("nan"))
 
     def test_raggio_infinito_non_valido(self):
         # inf passa il confronto > 0 ma produce geometria invalida
-        with pytest.raises((TypeError, ValueError)):
+        with pytest.raises(TypeError, match="radius"):
             Nucleo(raggio=float("inf"))
 
     def test_raggio_non_numerico_type_error(self):
@@ -850,6 +871,13 @@ class TestAggiornaConfigurazione:
         base = self._world_base()
         with pytest.raises(TypeError):
             aggiorna_configurazione(base, guides_visible=1)  # type: ignore[arg-type]
+
+    def test_shells_non_iterabile_solleva_type_error(self):
+        base = self._world_base()
+        # Errore di dominio esplicito invece del grezzo
+        # "'float' object is not iterable"
+        with pytest.raises(TypeError, match="shells"):
+            aggiorna_configurazione(base, shells=285.0)  # type: ignore[arg-type]
 
     def test_aggiorna_collisione_disattivabile_e_riattivabile(self):
         # D7: la collisione del nucleo è disattivabile e riattivabile

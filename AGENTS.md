@@ -73,7 +73,7 @@ Esempio (schema approvato dalla decisione D10, issue #27; breaking change rispet
   "version": "2.0.0",
   "settings": {
     "width": 1000,
-    "depth": 620,
+    "depth": 1000,
     "radius": 47,
     "shells": [115, 205, 285],
     "collision_enabled": true,

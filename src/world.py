@@ -146,9 +146,9 @@ class World:
         self,
         width: float = DEFAULT_WIDTH,
         depth: float = DEFAULT_DEPTH,
+        *,
         shells: list[float] | None = None,
         guides_visible: bool = True,
-        *,
         nucleo: Nucleo | None = None,
         radius: float | None = None,
         collision_enabled: bool | None = None,
@@ -164,8 +164,13 @@ class World:
                 (1000.0), uguale a depth per un mondo quadrato di default.
             depth: Dimensione orizzontale Z (> 0); default ``DEFAULT_DEPTH``
                 (1000.0). width != depth è ammesso (rettangolo/parallelepipedo).
-            shells: Raggi dei gusci concentrici (default [115, 205, 285]).
-            guides_visible: Visibilità cerchi guida (default True, D8).
+            shells: Raggi dei gusci concentrici (default [115, 205, 285]);
+                keyword-only per evitare ambiguità con la forma posizionale
+                legacy. ``shells=[]`` è ammesso: in tal caso il guscio esterno
+                implicito coincide con il limite orizzontale del mondo
+                (min(width/2, depth/2)) — vedi decisions.md rev 2.7.
+            guides_visible: Visibilità cerchi guida (default True, D8);
+                keyword-only.
             nucleo: Entità Nucleo esplicita; in conflitto con i campi legacy.
             radius: Raggio del nucleo (forma legacy piatta); equivale a
                 ``nucleo=Nucleo(raggio=radius)``.
@@ -178,12 +183,6 @@ class World:
             ValueError: Se un valore viola i vincoli di dominio (es. width
                 <= 0, gusci non ordinati in modo crescente).
         """
-        if nucleo is not None and (radius is not None or collision_enabled is not None):
-            raise TypeError(
-                "Specificare 'nucleo' oppure i campi legacy 'radius'/"
-                "'collision_enabled', non entrambi"
-            )
-
         # Validazione in ordine di campo, prima di ogni assegnazione: il World
         # è frozen e viene popolato solo se tutto risulta valido.
         if not _is_number(width):
@@ -196,12 +195,8 @@ class World:
         if depth <= 0:
             raise ValueError("depth deve essere positivo (> 0)")
 
-        if nucleo is None:
-            raggio = 47.0 if radius is None else radius
-            collisione = True if collision_enabled is None else collision_enabled
-            nucleo = Nucleo(raggio=raggio, collision_enabled=collisione)
-        elif not isinstance(nucleo, Nucleo):
-            raise TypeError("nucleo deve essere un'istanza di Nucleo")
+        if shells is not None and not isinstance(shells, (list, tuple)):
+            raise TypeError("shells deve essere una lista di raggi")
 
         shells_valori = list(
             [115.0, 205.0, 285.0] if shells is None else shells
@@ -220,6 +215,22 @@ class World:
 
         if not isinstance(guides_visible, bool):
             raise TypeError("guides_visible deve essere un booleano")
+
+        # Conflitto tra le due forme del nucleo: verificato DOPO la validazione
+        # di width/depth/shells/guides, così gli errori sui campi di base hanno
+        # priorità sugli errori di forma del nucleo.
+        if nucleo is not None and (radius is not None or collision_enabled is not None):
+            raise TypeError(
+                "Specificare 'nucleo' oppure i campi legacy 'radius'/"
+                "'collision_enabled', non entrambi"
+            )
+
+        if nucleo is None:
+            raggio = 47.0 if radius is None else radius
+            collisione = True if collision_enabled is None else collision_enabled
+            nucleo = Nucleo(raggio=raggio, collision_enabled=collisione)
+        elif not isinstance(nucleo, Nucleo):
+            raise TypeError("nucleo deve essere un'istanza di Nucleo")
 
         object.__setattr__(self, "width", width)
         object.__setattr__(self, "depth", depth)
@@ -297,7 +308,7 @@ def aggiorna_configurazione(
         depth: Nuova dimensione orizzontale Z (> 0), se da cambiare.
         raggio_nucleo: Nuovo raggio del nucleo (> 0, D7), se da cambiare.
         shells: Nuovi raggi dei gusci concentrici (ordinati in modo crescente);
-            sostituiscono wholly la lista corrente, se da cambiare.
+            sostituiscono interamente la lista corrente, se da cambiare.
         collision_enabled: Nuovo stato della collisione con il nucleo (D7).
         guides_visible: Nuova visibilità dei cerchi guida (D8); non influenza
             la simulazione.
@@ -317,6 +328,8 @@ def aggiorna_configurazione(
         if collision_enabled is None
         else collision_enabled
     )
+    if shells is not None and not isinstance(shells, (list, tuple)):
+        raise TypeError("shells deve essere una lista di raggi")
     nuovo = World(
         width=world.width if width is None else width,
         depth=world.depth if depth is None else depth,
