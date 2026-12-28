@@ -82,7 +82,13 @@ Questo documento registra le decisioni architetturali prese durante lo sviluppo 
 1. **Convenzione geometrica assunta:** il mondo è centrato nell'origine (coerente con D7: nucleo fisso al centro e gusci radiali dall'origine in `determina_guscio`), quindi i confini orizzontali sono `|x| <= width/2` e `|z| <= depth/2`, **inclusivi**. La verticale Y non ha limiti definiti nella spec (D4: verticale bloccata) e non viene controllata.
 2. **Controlli su isole in configurazione:** un mondo corretto ma troppo piccolo può rendere non valide le posizioni di isole esistenti. Nuova funzione `isole_fuori_mondo(isole, world)` che restituisce i nomi fuori confine (ordine preservato, deterministico); `aggiorna_configurazione` accetta il parametro opzionale `isole` e rifiuta l'aggiornamento (stessa atomicità) se qualche isola risulterebbe fuori dal nuovo mondo.
 
-**Regola futura — nucleo come primo elemento:** se il nucleo verrà rappresentato come elemento di una lista (entità, persistenza a lista), occuperà la **prima posizione** sia in ordine di creazione sia in posizione, per precedenza su tutte le altre entità. Attualmente non serve: lo schema D10 ha `settings` flat + `islands` separato.
+**Regola futura — nucleo come primo elemento nella lista `islands`:** lo schema D10 tiene il nucleo nei `settings` (flat) e la lista `islands` contiene **solo isole**, quindi oggi la regola non ha effetto. Se in futuro il nucleo venisse modellato come entità dentro una lista di entità (es. per unificare creazione/posizione/persistenza), occuperebbe la **prima posizione** della lista `islands` — sia in ordine di creazione sia in posizione — per precedenza su tutte le altre entità (coerente con la precedenza sulle collisioni, vedi nota issue #21).
+
+**Concetto di rescaling alla modifica delle dimensioni del mondo:** quando cambiano `width`/`depth`, il master può attivare (opzionale, "se selezionata") un **rescaling** che adegua:
+- i **gusci concentrici**: sono entità puramente grafiche/confini, quindi basta riscalare i raggi proporzionalmente alle nuove dimensioni — per questo **non serve una funzione `guscio_fuori_mondo`** (un guscio non può "uscire" dal mondo: definisce il mondo stesso);
+- le **posizioni delle isole** e i loro **spostamenti base**: vengono riscalati proporzionalmente insieme alle nuove dimensioni, così la geometria relativa del mondo resta coerente.
+
+Il rescaling è un'operazione esplicita scelta dal master (non automatica): se non selezionata, le posizioni esistenti restano invariate e `isole_fuori_mondo` segnala eventuali isole fuori confine (meccanismo già implementato). L'implementazione concreta della funzione di rescaling (es. `rescale_configurazione`) è rimandata a quando servirà: finché non esiste, il controllo `isole_fuori_mondo` copre il caso limite del mondo rimpicciolito.
 
 **Impatto:** 12 test nuovi (totale 136), coverage 100%.
 
@@ -120,3 +126,4 @@ Le decisioni contrassegnate con ⚠️ devono essere risolte prima dell'implemen
 | 2.2 | 2026-12-28 | - | Issue #15 completata: rifacimento modello 3D (D1) + schema persistenza v2.0.0 (D10); registrate le 4 scelte implementative del rework |
 | 2.3 | 2026-12-28 | - | Issue #16 implementata: entità concreta `Nucleo` (D7), API atomica `aggiorna_configurazione`, ricostruzione `world_from_dict`; registrate le 3 scelte implementative della configurazione |
 | 2.4 | 2026-12-28 | - | Issue #16 follow-up review: convenzione coordinate (mondo centrato nell'origine, confini X/Z inclusivi), controlli su isole in `aggiorna_configurazione` (`isole_fuori_mondo`), regola futura nucleo-primo-elemento; nota collisioni nucleo lasciata su issue #21 |
+| 2.5 | 2026-12-28 | - | Issue #16 review: precisata la regola nucleo-primo-elemento (riferimento esplicito alla lista `islands`, che oggi contiene solo isole); aggiunto il concetto di rescaling opzionale alla modifica di width/depth (gusci grafici + posizioni/spostamenti isole), senza funzione `guscio_fuori_mondo` |
