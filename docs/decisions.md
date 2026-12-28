@@ -60,6 +60,15 @@ Questo documento registra le decisioni architetturali prese durante lo sviluppo 
 ### Numerazione Issues (issue #27, D11)
 **Decisione:** La numerazione del second brain è corretta: GitHub #15–#25 ↔ locale #02–#12. Il design doc usa ID interni 01–11 con lo stesso ordine; la mappatura si fa per uguaglianza dei titoli (design N ↔ locale #(N+1)). `create-issues.sh` è allineato ai numeri GitHub reali via matching dei titoli, mantenendo l'ID interno del design doc nel body.
 
+### Rifacimento modello 3D — scelte implementative (issue #15)
+**Decisione:** Quattro scelte di design durante il rifacimento 3D (#15/#02):
+1. **`id` rimosso da `Isola`:** la spec #17/#04 non lo elenca; `ordine_creazione` è l'identificativo sequenziale stabile e il tie-breaker nelle collisioni (D6).
+2. **`seed` rimosso da `World`:** lo schema D10 non lo prevede; il determinismo è solo per-isola (`random.Random(seed_isola)`).
+3. **`load_world` rifiuta file con schema ≠ 2.0.0** con `ValueError`, nessuna migrazione automatica: breaking change dichiarata (D10); un file illeggibile non viene caricato e il mondo aperto non viene sostituito (#24/#11).
+4. **`current_turn`/`turn_history` come parametri di `save_world`** (default 1 / lista vuota): `World`/`Isola` restano modelli puri; la logica turni è scope di #19/#06 e un eventuale refactor in un contenitore `StatoMondo` spetta a #23/#10.
+
+**Impatto:** modello e schema allineati esattamente a D1/D10; 80 test, coverage 100%.
+
 ---
 
 ## ⚠️ Da Definire
@@ -91,3 +100,4 @@ Le decisioni contrassegnate con ⚠️ devono essere risolte prima dell'implemen
 | 1.0 | 2026-12-13 | - | Creazione iniziale - decisioni confermate + da definire |
 | 2.0 | 2026-12-28 | - | Issue #27: stack Flet (D3), modello 3D (D1), movimento per asse (D4), collisioni all'arrivo (D5), deviazione (D6), nucleo (D7), fasci (D9), schema D10; riferimenti issue corretti |
 | 2.1 | 2026-12-28 | - | Review PR #28: aggiunte voci esplicite D2/D8/D11; precisazione versione schema D10 = 2.0.0 (breaking change vs 1.1.0) |
+| 2.2 | 2026-12-28 | - | Issue #15 completata: rifacimento modello 3D (D1) + schema persistenza v2.0.0 (D10); registrate le 4 scelte implementative del rework |

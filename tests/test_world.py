@@ -1,11 +1,13 @@
-"""Test per il modello del mondo e delle isole (Issue #15/#02).
+"""Test per il modello del mondo e delle isole 3D (Issue #15/#02, D1).
 
-Copre i requisiti della product-spec:
-- #01 Modello mondo e isole: World (coordinate, raggio esterno positivo,
-  gusci concentrici ordinati) e Isola (ID univoco non vuoto, nome 1-50
-  caratteri, posizione, raggio positivo, seed intero POSITIVO obbligatorio)
-- #05 Persistenza: salvataggio/caricamento JSON con schema versionato
-- #06 Determinismo: stesso seed = stessa sequenza di casualità
+Copre i requisiti della product-spec v2.0.0:
+- #02 Modello mondo e isole (3D): World (width/depth, raggio nucleo, gusci
+  concentrici [115, 205, 285], collision_enabled, guides_visible) e Isola
+  (posizione XYZ, dimensioni L/H/D, spostamento base per asse ± variazione,
+  seed intero POSITIVO obbligatorio, guscio, ordine di creazione)
+- #11 Persistenza: schema JSON v2.0.0 (D10): settings + current_turn +
+  islands + turn_history, senza obstacles statici
+- Determinismo: stesso seed = stessa sequenza di casualità
 
 Workflow TDD Red-Green: questi test vengono scritti PRIMA dell'implementazione.
 """
@@ -13,7 +15,6 @@ Workflow TDD Red-Green: questi test vengono scritti PRIMA dell'implementazione.
 import json
 import random
 from dataclasses import FrozenInstanceError, asdict
-from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -23,44 +24,51 @@ from src.world import Isola, World, determina_guscio
 
 
 # ---------------------------------------------------------------------------
-# World — happy path
+# World — happy path (modello 3D, issue #27 D1)
 # ---------------------------------------------------------------------------
 
 
 class TestWorldCreation:
-    """Test sulla corretta creazione del modello World."""
+    """Test sulla corretta creazione del modello World 3D."""
 
     def test_world_valido_con_default(self):
-        world = World(x=0.0, y=0.0, radius_outer=100.0)
-        assert world.x == 0.0
-        assert world.y == 0.0
-        assert world.radius_outer == 100.0
-        # Gusci concentrici di default (product-spec #01: es. [10, 20, 30])
-        assert world.shells == [10.0, 20.0, 30.0]
-        # Seed di default per il determinismo
-        assert world.seed == 42
+        world = World(width=1000.0, depth=620.0)
+        assert world.width == 1000.0
+        assert world.depth == 620.0
+        # Nucleo: raggio di default (D7)
+        assert world.radius == 47.0
+        # Gusci concentrici di default (design doc / D10)
+        assert world.shells == [115.0, 205.0, 285.0]
+        # Collisione nucleo attiva di default (D7), cerchi guida visibili (D8)
+        assert world.collision_enabled is True
+        assert world.guides_visible is True
 
     def test_world_valido_con_parametri_custom(self):
         world = World(
-            x=1.5, y=-2.5, radius_outer=500.0, shells=[50.0, 100.0, 250.0], seed=7
+            width=2000.0,
+            depth=1500.0,
+            radius=60.0,
+            shells=[100.0, 300.0, 500.0],
+            collision_enabled=False,
+            guides_visible=False,
         )
-        assert world.x == 1.5
-        assert world.y == -2.5
-        assert world.radius_outer == 500.0
-        assert world.shells == [50.0, 100.0, 250.0]
-        assert world.seed == 7
+        assert world.width == 2000.0
+        assert world.depth == 1500.0
+        assert world.radius == 60.0
+        assert world.shells == [100.0, 300.0, 500.0]
+        assert world.collision_enabled is False
+        assert world.guides_visible is False
 
-    def test_world_accetta_interi_come_coordinate(self):
-        # Le coordinate sono numeri reali: anche int devono essere accettati.
-        # radius_outer=100 per contenere i gusci di default [10, 20, 30].
-        world = World(x=1, y=2, radius_outer=100)
-        assert world.x == 1
-        assert world.y == 2
+    def test_world_accetta_interi_come_dimensioni(self):
+        # Le dimensioni sono numeri reali: anche int devono essere accettati.
+        world = World(width=1000, depth=620)
+        assert world.width == 1000
+        assert world.depth == 620
 
     def test_world_frozen_immutabile(self):
-        world = World(x=0.0, y=0.0, radius_outer=100.0)
+        world = World(width=1000.0, depth=620.0)
         with pytest.raises(FrozenInstanceError):
-            world.radius_outer = 999.0
+            world.width = 999.0
 
 
 # ---------------------------------------------------------------------------
@@ -69,93 +77,101 @@ class TestWorldCreation:
 
 
 class TestWorldValidazione:
-    """Test sui vincoli di validazione del mondo (product-spec #01)."""
+    """Test sui vincoli di validazione del mondo (product-spec #02)."""
 
-    def test_radius_outer_zero_non_valido(self):
-        # Vincolo: raggio esterno deve essere positivo (> 0)
-        with pytest.raises(ValueError, match="radius_outer"):
-            World(x=0.0, y=0.0, radius_outer=0.0)
+    def test_width_zero_non_valido(self):
+        # Vincolo: width deve essere positivo (> 0)
+        with pytest.raises(ValueError, match="width"):
+            World(width=0.0, depth=620.0)
 
-    def test_radius_outer_negativo_non_valido(self):
-        with pytest.raises(ValueError, match="radius_outer"):
-            World(x=0.0, y=0.0, radius_outer=-10.0)
+    def test_width_negativo_non_valido(self):
+        with pytest.raises(ValueError, match="width"):
+            World(width=-10.0, depth=620.0)
+
+    def test_depth_zero_non_valido(self):
+        with pytest.raises(ValueError, match="depth"):
+            World(width=1000.0, depth=0.0)
+
+    def test_depth_negativo_non_valido(self):
+        with pytest.raises(ValueError, match="depth"):
+            World(width=1000.0, depth=-620.0)
+
+    def test_radius_nucleo_zero_non_valido(self):
+        # Nucleo (D7): raggio positivo (> 0)
+        with pytest.raises(ValueError, match="radius"):
+            World(width=1000.0, depth=620.0, radius=0.0)
+
+    def test_radius_nucleo_negativo_non_valido(self):
+        with pytest.raises(ValueError, match="radius"):
+            World(width=1000.0, depth=620.0, radius=-47.0)
 
     def test_shell_non_positiva_non_valida(self):
         # Vincolo: ogni guscio deve essere > 0
         with pytest.raises(ValueError, match="[Ss]hell"):
-            World(x=0.0, y=0.0, radius_outer=100.0, shells=[0.0, 20.0])
+            World(width=1000.0, depth=620.0, shells=[0.0, 205.0])
 
     def test_shell_negativa_non_valida(self):
         with pytest.raises(ValueError, match="[Ss]hell"):
-            World(x=0.0, y=0.0, radius_outer=100.0, shells=[-5.0, 20.0])
-
-    def test_shell_uguale_al_radius_non_valida(self):
-        # Vincolo: guscio interno < raggio esterno (shell >= radius_outer invalido)
-        with pytest.raises(ValueError, match="[Ss]hell"):
-            World(x=0.0, y=0.0, radius_outer=100.0, shells=[50.0, 100.0])
-
-    def test_shell_oltre_radius_non_valida(self):
-        with pytest.raises(ValueError, match="[Ss]hell"):
-            World(x=0.0, y=0.0, radius_outer=100.0, shells=[50.0, 150.0])
+            World(width=1000.0, depth=620.0, shells=[-5.0, 205.0])
 
     def test_shell_non_ordinate_non_valide(self):
         # Vincolo product-spec: gusci concentrici ordinati in modo crescente
         with pytest.raises(ValueError, match="crescente"):
-            World(x=0.0, y=0.0, radius_outer=100.0, shells=[30.0, 10.0, 20.0])
+            World(width=1000.0, depth=620.0, shells=[300.0, 115.0, 285.0])
 
     def test_shell_duplicati_non_validi(self):
         # Gusci concentrici distinti: raggi duplicati non hanno senso
         with pytest.raises(ValueError, match="crescente"):
-            World(x=0.0, y=0.0, radius_outer=100.0, shells=[10.0, 10.0, 30.0])
+            World(width=1000.0, depth=620.0, shells=[115.0, 115.0, 285.0])
 
-    def test_coordinate_non_numeriche_type_error(self):
+    def test_width_non_numerico_type_error(self):
         with pytest.raises(TypeError):
-            World(x="abc", y=0.0, radius_outer=100.0)
+            World(width="grande", depth=620.0)  # type: ignore[arg-type]
 
-    def test_radius_outer_non_numerico_type_error(self):
+    def test_depth_non_numerico_type_error(self):
         with pytest.raises(TypeError):
-            World(x=0.0, y=0.0, radius_outer="grande")  # type: ignore[arg-type]
+            World(width=1000.0, depth=None)  # type: ignore[arg-type]
+
+    def test_radius_nucleo_non_numerico_type_error(self):
+        with pytest.raises(TypeError):
+            World(width=1000.0, depth=620.0, radius="piccolo")  # type: ignore[arg-type]
 
     def test_shell_non_numerica_type_error(self):
         with pytest.raises(TypeError):
-            World(x=0.0, y=0.0, radius_outer=100.0, shells=["abc"])  # type: ignore[list-item]
+            World(width=1000.0, depth=620.0, shells=["abc"])  # type: ignore[list-item]
 
-    def test_seed_non_intero_type_error(self):
-        # Il seed deve essere un intero (non float, non stringa)
-        with pytest.raises(TypeError):
-            World(x=0.0, y=0.0, radius_outer=100.0, seed=3.14)
-
-    def test_seed_non_positivo_non_valido(self):
-        # Determinismo: seed intero POSITIVO obbligatorio (> 0)
-        with pytest.raises(ValueError, match="[Ss]eed"):
-            World(x=0.0, y=0.0, radius_outer=100.0, seed=0)
-
-    def test_seed_negativo_non_valido(self):
-        with pytest.raises(ValueError, match="[Ss]eed"):
-            World(x=0.0, y=0.0, radius_outer=100.0, seed=-42)
-
-    def test_coordinata_nan_non_valida(self):
+    def test_width_nan_non_valido(self):
         # NaN sfugge ai confronti di range: va rifiutato esplicitamente
         with pytest.raises((TypeError, ValueError)):
-            World(x=float("nan"), y=0.0, radius_outer=100.0)
+            World(width=float("nan"), depth=620.0)
 
-    def test_radius_outer_infinito_non_valido(self):
+    def test_depth_infinito_non_valido(self):
         # inf passa il confronto > 0 ma produce geometria invalida
         with pytest.raises((TypeError, ValueError)):
-            World(x=0.0, y=0.0, radius_outer=float("inf"))
+            World(width=1000.0, depth=float("inf"))
 
     def test_shell_nan_non_valida(self):
         with pytest.raises((TypeError, ValueError)):
-            World(x=0.0, y=0.0, radius_outer=100.0, shells=[float("nan")])
+            World(width=1000.0, depth=620.0, shells=[float("nan")])
 
-    def test_coordinata_bool_non_valida(self):
-        # bool è sottotipo di int: deve essere escluso esplicitamente dalle coordinate
+    def test_dimensione_bool_non_valida(self):
+        # bool è sottotipo di int: deve essere escluso esplicitamente
         with pytest.raises(TypeError):
-            World(x=True, y=0.0, radius_outer=100.0)  # type: ignore[arg-type]
+            World(width=True, depth=620.0)  # type: ignore[arg-type]
+
+    def test_collision_enabled_non_booleano_type_error(self):
+        with pytest.raises(TypeError):
+            World(
+                width=1000.0, depth=620.0, collision_enabled="sì"
+            )  # type: ignore[arg-type]
+
+    def test_guides_visible_non_booleano_type_error(self):
+        with pytest.raises(TypeError):
+            World(width=1000.0, depth=620.0, guides_visible=1)  # type: ignore[arg-type]
 
 
 # ---------------------------------------------------------------------------
-# Isola — happy path
+# Isola — happy path (modello 3D: XYZ + L/H/D, issue #27 D1)
 # ---------------------------------------------------------------------------
 
 
@@ -163,29 +179,30 @@ class TestIsolaCreation:
     """Test sulla corretta creazione del modello Isola."""
 
     def test_isola_valida_con_default(self):
-        isola = Isola(id="i1", nome="Isola A", x=10.5, y=20.3, raggio=5.0)
-        assert isola.id == "i1"
+        isola = Isola(nome="Isola A", x=10.5, y=20.3, z=-4.0, lunghezza=8.0, altezza=3.0, profondita=5.0)
         assert isola.nome == "Isola A"
         assert isola.x == 10.5
         assert isola.y == 20.3
-        assert isola.raggio == 5.0
+        assert isola.z == -4.0
+        assert isola.lunghezza == 8.0
+        assert isola.altezza == 3.0
+        assert isola.profondita == 5.0
         # Seed di default per il determinismo
         assert isola.seed == 42
 
     def test_isola_con_seed_custom(self):
-        isola = Isola(id="i2", nome="Isola B", x=0.0, y=0.0, raggio=1.0, seed=123)
+        isola = Isola(nome="Isola B", x=0.0, y=0.0, z=0.0, lunghezza=1.0, altezza=1.0, profondita=1.0, seed=123)
         assert isola.seed == 123
 
     def test_isola_frozen_immutabile(self):
-        isola = Isola(id="i1", nome="A", x=0.0, y=0.0, raggio=1.0)
+        isola = Isola(nome="A", x=0.0, y=0.0, z=0.0, lunghezza=1.0, altezza=1.0, profondita=1.0)
         with pytest.raises(FrozenInstanceError):
-            isola.raggio = 99.0
+            isola.lunghezza = 99.0
 
     def test_isola_stessi_parametri_uguali(self):
         # Due isole con gli stessi parametri sono equivalenti (value equality)
-        a = Isola(id="i1", nome="A", x=1.0, y=2.0, raggio=3.0, seed=7)
-        b = Isola(id="i1", nome="A", x=1.0, y=2.0, raggio=3.0, seed=7)
-        assert a == b
+        kwargs = dict(nome="A", x=1.0, y=2.0, z=3.0, lunghezza=4.0, altezza=5.0, profondita=6.0, seed=7)
+        assert Isola(**kwargs) == Isola(**kwargs)
 
 
 # ---------------------------------------------------------------------------
@@ -194,212 +211,231 @@ class TestIsolaCreation:
 
 
 class TestIsolaValidazione:
-    """Test sui vincoli di validazione dell'isola (product-spec #01/#02)."""
-
-    def test_id_vuoto_non_valido(self):
-        with pytest.raises(ValueError, match="ID"):
-            Isola(id="", nome="A", x=0.0, y=0.0, raggio=1.0)
-
-    def test_id_solo_spazi_non_valido(self):
-        with pytest.raises(ValueError, match="ID"):
-            Isola(id="   ", nome="A", x=0.0, y=0.0, raggio=1.0)
-
-    def test_id_non_stringa_type_error(self):
-        with pytest.raises(TypeError):
-            Isola(id=123, nome="A", x=0.0, y=0.0, raggio=1.0)  # type: ignore[arg-type]
+    """Test sui vincoli di validazione dell'isola (product-spec #02)."""
 
     def test_nome_vuoto_non_valido(self):
-        # Vincolo product-spec #02: nome non vuoto (1-50 caratteri)
+        # Vincolo product-spec: nome non vuoto (1-50 caratteri)
         with pytest.raises(ValueError, match="[Nn]ome"):
-            Isola(id="i1", nome="", x=0.0, y=0.0, raggio=1.0)
+            Isola(nome="", x=0.0, y=0.0, z=0.0, lunghezza=1.0, altezza=1.0, profondita=1.0)
 
     def test_nome_solo_spazi_non_valido(self):
         with pytest.raises(ValueError, match="[Nn]ome"):
-            Isola(id="i1", nome="   ", x=0.0, y=0.0, raggio=1.0)
+            Isola(nome="   ", x=0.0, y=0.0, z=0.0, lunghezza=1.0, altezza=1.0, profondita=1.0)
 
     def test_nome_troppo_lungo_non_valido(self):
         # Vincolo: nome max 50 caratteri
         with pytest.raises(ValueError, match="50"):
-            Isola(id="i1", nome="x" * 51, x=0.0, y=0.0, raggio=1.0)
+            Isola(nome="x" * 51, x=0.0, y=0.0, z=0.0, lunghezza=1.0, altezza=1.0, profondita=1.0)
 
     def test_nome_esattamente_50_caratteri_valido(self):
         # Boundary: 50 caratteri è il limite massimo accettato
-        isola = Isola(id="i1", nome="x" * 50, x=0.0, y=0.0, raggio=1.0)
+        isola = Isola(nome="x" * 50, x=0.0, y=0.0, z=0.0, lunghezza=1.0, altezza=1.0, profondita=1.0)
         assert len(isola.nome) == 50
 
-    def test_raggio_zero_non_valido(self):
-        # Vincolo: raggio positivo (> 0), zero escluso
-        with pytest.raises(ValueError, match="[Rr]aggio"):
-            Isola(id="i1", nome="A", x=0.0, y=0.0, raggio=0.0)
+    def test_nome_non_stringa_type_error(self):
+        with pytest.raises(TypeError):
+            Isola(nome=123, x=0.0, y=0.0, z=0.0, lunghezza=1.0, altezza=1.0, profondita=1.0)  # type: ignore[arg-type]
 
-    def test_raggio_negativo_non_valido(self):
-        with pytest.raises(ValueError, match="[Rr]aggio"):
-            Isola(id="i1", nome="A", x=0.0, y=0.0, raggio=-2.5)
+    def test_lunghezza_zero_non_valida(self):
+        # Vincolo: dimensioni L/H/D positive (> 0), zero escluso
+        with pytest.raises(ValueError, match="[Ll]unghezza"):
+            Isola(nome="A", x=0.0, y=0.0, z=0.0, lunghezza=0.0, altezza=1.0, profondita=1.0)
 
-    def test_raggio_nan_non_valido(self):
+    def test_altezza_negativa_non_valida(self):
+        with pytest.raises(ValueError, match="[Aa]ltezza"):
+            Isola(nome="A", x=0.0, y=0.0, z=0.0, lunghezza=1.0, altezza=-2.5, profondita=1.0)
+
+    def test_profondita_nan_non_valida(self):
         # NaN passa i confronti di range: va rifiutato esplicitamente
         with pytest.raises((TypeError, ValueError)):
-            Isola(id="i1", nome="A", x=0.0, y=0.0, raggio=float("nan"))
+            Isola(nome="A", x=0.0, y=0.0, z=0.0, lunghezza=1.0, altezza=1.0, profondita=float("nan"))
 
-    def test_velocita_nan_non_valida(self):
-        # NaN si propaga nei calcoli di movimento (#19/#06): vietato nel modello
-        with pytest.raises((TypeError, ValueError)):
-            Isola(id="i1", nome="A", x=0.0, y=0.0, raggio=1.0, velocita=float("nan"))
+    def test_dimensione_non_numerica_type_error(self):
+        with pytest.raises(TypeError):
+            Isola(nome="A", x=0.0, y=0.0, z=0.0, lunghezza="molto", altezza=1.0, profondita=1.0)  # type: ignore[arg-type]
 
-    def test_direzione_infinita_non_valida(self):
+    def test_coordinata_non_numerica_type_error(self):
+        with pytest.raises(TypeError):
+            Isola(nome="A", x="lontano", y=0.0, z=0.0, lunghezza=1.0, altezza=1.0, profondita=1.0)  # type: ignore[arg-type]
+
+    def test_coordinata_nan_non_valida(self):
         with pytest.raises((TypeError, ValueError)):
-            Isola(id="i1", nome="A", x=0.0, y=0.0, raggio=1.0, direzione=float("inf"))
+            Isola(nome="A", x=float("nan"), y=0.0, z=0.0, lunghezza=1.0, altezza=1.0, profondita=1.0)
+
+    def test_coordinata_infinita_non_valida(self):
+        with pytest.raises((TypeError, ValueError)):
+            Isola(nome="A", x=float("inf"), y=0.0, z=0.0, lunghezza=1.0, altezza=1.0, profondita=1.0)
+
+    def test_coordinata_bool_non_valida(self):
+        # bool è sottotipo di int: deve essere escluso esplicitamente
+        with pytest.raises(TypeError):
+            Isola(nome="A", x=True, y=0.0, z=0.0, lunghezza=1.0, altezza=1.0, profondita=1.0)  # type: ignore[arg-type]
 
     def test_seed_zero_non_valido(self):
         # Determinismo: seed intero POSITIVO obbligatorio (> 0), zero escluso
         with pytest.raises(ValueError, match="[Ss]eed"):
-            Isola(id="i1", nome="A", x=0.0, y=0.0, raggio=1.0, seed=0)
+            Isola(nome="A", x=0.0, y=0.0, z=0.0, lunghezza=1.0, altezza=1.0, profondita=1.0, seed=0)
 
     def test_seed_negativo_non_valido(self):
         with pytest.raises(ValueError, match="[Ss]eed"):
-            Isola(id="i1", nome="A", x=0.0, y=0.0, raggio=1.0, seed=-1)
+            Isola(nome="A", x=0.0, y=0.0, z=0.0, lunghezza=1.0, altezza=1.0, profondita=1.0, seed=-1)
 
     def test_seed_float_non_intero_type_error(self):
         # Il seed deve essere un intero: i float non sono ammessi
         with pytest.raises(TypeError):
-            Isola(id="i1", nome="A", x=0.0, y=0.0, raggio=1.0, seed=42.0)  # type: ignore[arg-type]
-
-    def test_coordinate_non_numeriche_type_error(self):
-        with pytest.raises(TypeError):
-            Isola(id="i1", nome="A", x="lontano", y=0.0, raggio=1.0)  # type: ignore[arg-type]
-
-    def test_nome_non_stringa_type_error(self):
-        with pytest.raises(TypeError):
-            Isola(id="i1", nome=123, x=0.0, y=0.0, raggio=1.0)  # type: ignore[arg-type]
-
-    def test_raggio_non_numerico_type_error(self):
-        with pytest.raises(TypeError):
-            Isola(id="i1", nome="A", x=0.0, y=0.0, raggio="molto")  # type: ignore[arg-type]
+            Isola(nome="A", x=0.0, y=0.0, z=0.0, lunghezza=1.0, altezza=1.0, profondita=1.0, seed=42.0)  # type: ignore[arg-type]
 
 
 # ---------------------------------------------------------------------------
-# Isola — variazioni, guscio e ordine di creazione (product-spec #01)
+# Isola — spostamento per asse, variazioni, guscio e ordine di creazione
+# (product-spec #02/#06, issue #27 D4)
 # ---------------------------------------------------------------------------
 
 
-class TestIsolaVariazioniEGuscio:
-    """Test sui campi 'spostamenti/variazioni, guscio e ordine di creazione'.
+class TestIsolaSpostamentoEGuscio:
+    """Test sui campi 'spostamento base ± variazione, guscio e ordine'.
 
-    L'accettazione di #15/#02 richiede che il modello rappresenti anche:
-    velocità, direzione (variazioni), guscio assegnato e ordine di creazione.
+    Il modello 3D sostituisce velocità/direzione angolare con lo spostamento
+    base per asse (X/Y/Z) e le variazioni massime opzionali per asse (D4).
     """
 
-    def test_variazioni_default(self):
-        isola = Isola(id="i1", nome="A", x=0.0, y=0.0, raggio=1.0)
-        assert isola.velocita == 0.0
-        assert isola.direzione == 0.0
+    def test_spostamenti_default(self):
+        isola = Isola(nome="A", x=0.0, y=0.0, z=0.0, lunghezza=1.0, altezza=1.0, profondita=1.0)
+        assert isola.spostamento_base_x == 0.0
+        assert isola.spostamento_base_y == 0.0
+        assert isola.spostamento_base_z == 0.0
+        assert isola.variazione_max_x is None
+        assert isola.variazione_max_y is None
+        assert isola.variazione_max_z is None
         assert isola.guscio is None
         assert isola.ordine_creazione is None
 
-    def test_variazioni_custom(self):
-        # Schema JSON product-spec: velocita e direzione sono float
+    def test_spostamento_base_per_asse(self):
+        # Lo spostamento base può essere negativo: governa la direzione per asse
         isola = Isola(
-            id="i1", nome="A", x=0.0, y=0.0, raggio=1.0, velocita=2.0, direzione=45.0
+            nome="A", x=0.0, y=0.0, z=0.0, lunghezza=1.0, altezza=1.0, profondita=1.0,
+            spostamento_base_x=5.0, spostamento_base_y=-2.0, spostamento_base_z=3.5,
         )
-        assert isola.velocita == 2.0
-        assert isola.direzione == 45.0
+        assert isola.spostamento_base_x == 5.0
+        assert isola.spostamento_base_y == -2.0
+        assert isola.spostamento_base_z == 3.5
 
-    def test_velocita_negativa_non_valida(self):
-        # La velocità scalare non può essere negativa (la direzione governa l'angolo)
-        with pytest.raises(ValueError, match="[Vv]elocità"):
-            Isola(id="i1", nome="A", x=0.0, y=0.0, raggio=1.0, velocita=-1.5)
+    def test_variazione_max_per_asse(self):
+        # Variazioni massime opzionali per asse (>= 0)
+        isola = Isola(
+            nome="A", x=0.0, y=0.0, z=0.0, lunghezza=1.0, altezza=1.0, profondita=1.0,
+            variazione_max_x=2.0, variazione_max_y=None, variazione_max_z=0.5,
+        )
+        assert isola.variazione_max_x == 2.0
+        assert isola.variazione_max_y is None
+        assert isola.variazione_max_z == 0.5
 
-    def test_velocita_non_numerica_type_error(self):
+    def test_variazione_zero_valida(self):
+        # Boundary: variazione 0 = spostamento puramente base per quell'asse
+        isola = Isola(
+            nome="A", x=0.0, y=0.0, z=0.0, lunghezza=1.0, altezza=1.0, profondita=1.0,
+            variazione_max_x=0.0,
+        )
+        assert isola.variazione_max_x == 0.0
+
+    def test_variazione_negativa_non_valida(self):
+        with pytest.raises(ValueError, match="[Vv]ariazione"):
+            Isola(
+                nome="A", x=0.0, y=0.0, z=0.0, lunghezza=1.0, altezza=1.0, profondita=1.0,
+                variazione_max_x=-1.5,
+            )
+
+    def test_spostamento_base_non_numerico_type_error(self):
         with pytest.raises(TypeError):
-            Isola(id="i1", nome="A", x=0.0, y=0.0, raggio=1.0, velocita="veloce")  # type: ignore[arg-type]
+            Isola(
+                nome="A", x=0.0, y=0.0, z=0.0, lunghezza=1.0, altezza=1.0, profondita=1.0,
+                spostamento_base_x="veloce",  # type: ignore[arg-type]
+            )
 
-    def test_direzione_non_numerica_type_error(self):
+    def test_variazione_non_numerica_type_error(self):
         with pytest.raises(TypeError):
-            Isola(id="i1", nome="A", x=0.0, y=0.0, raggio=1.0, direzione="nord")  # type: ignore[arg-type]
-
-    def test_direzione_accetta_valori_fuori_da_0_360(self):
-        # Angoli non normalizzati sono ammessi: la normalizzazione spetta al movimento (#19/#06)
-        isola = Isola(id="i1", nome="A", x=0.0, y=0.0, raggio=1.0, direzione=-90.0)
-        assert isola.direzione == -90.0
+            Isola(
+                nome="A", x=0.0, y=0.0, z=0.0, lunghezza=1.0, altezza=1.0, profondita=1.0,
+                variazione_max_y="molto",  # type: ignore[arg-type]
+            )
 
     def test_guscio_valido(self):
         # Il master assegna il guscio (issue #17/#04): indice >= 0
-        isola = Isola(id="i1", nome="A", x=0.0, y=0.0, raggio=1.0, guscio=2)
+        isola = Isola(nome="A", x=0.0, y=0.0, z=0.0, lunghezza=1.0, altezza=1.0, profondita=1.0, guscio=2)
         assert isola.guscio == 2
 
     def test_guscio_negativo_non_valido(self):
         with pytest.raises(ValueError, match="[Gg]uscio"):
-            Isola(id="i1", nome="A", x=0.0, y=0.0, raggio=1.0, guscio=-1)
+            Isola(nome="A", x=0.0, y=0.0, z=0.0, lunghezza=1.0, altezza=1.0, profondita=1.0, guscio=-1)
 
     def test_guscio_non_intero_type_error(self):
         with pytest.raises(TypeError):
-            Isola(id="i1", nome="A", x=0.0, y=0.0, raggio=1.0, guscio=1.5)  # type: ignore[arg-type]
+            Isola(nome="A", x=0.0, y=0.0, z=0.0, lunghezza=1.0, altezza=1.0, profondita=1.0, guscio=1.5)  # type: ignore[arg-type]
 
     def test_ordine_creazione_valido(self):
-        isola = Isola(
-            id="i1", nome="A", x=0.0, y=0.0, raggio=1.0, ordine_creazione=3
-        )
+        isola = Isola(nome="A", x=0.0, y=0.0, z=0.0, lunghezza=1.0, altezza=1.0, profondita=1.0, ordine_creazione=3)
         assert isola.ordine_creazione == 3
 
     def test_ordine_creazione_zero_valido(self):
         # Boundary: l'ordine parte da 0 (primo elemento creato)
-        isola = Isola(
-            id="i1", nome="A", x=0.0, y=0.0, raggio=1.0, ordine_creazione=0
-        )
+        isola = Isola(nome="A", x=0.0, y=0.0, z=0.0, lunghezza=1.0, altezza=1.0, profondita=1.0, ordine_creazione=0)
         assert isola.ordine_creazione == 0
 
     def test_ordine_creazione_negativo_non_valido(self):
         with pytest.raises(ValueError, match="creazione"):
-            Isola(id="i1", nome="A", x=0.0, y=0.0, raggio=1.0, ordine_creazione=-1)
+            Isola(nome="A", x=0.0, y=0.0, z=0.0, lunghezza=1.0, altezza=1.0, profondita=1.0, ordine_creazione=-1)
 
     def test_ordine_creazione_non_intero_type_error(self):
         with pytest.raises(TypeError):
             Isola(
-                id="i1", nome="A", x=0.0, y=0.0, raggio=1.0, ordine_creazione="primo"
-            )  # type: ignore[arg-type]
+                nome="A", x=0.0, y=0.0, z=0.0, lunghezza=1.0, altezza=1.0, profondita=1.0,
+                ordine_creazione="primo",  # type: ignore[arg-type]
+            )
 
 
 # ---------------------------------------------------------------------------
-# determina_guscio — derivazione del guscio dalla posizione (product-spec #01)
+# determina_guscio — derivazione del guscio dalla posizione 3D (product-spec #02)
 # ---------------------------------------------------------------------------
 
 
 class TestDeterminaGuscio:
-    """L'isola a distanza d dal centro appartiene al primo guscio con raggio >= d."""
+    """L'isola a distanza d dal centro appartiene al primo guscio con raggio >= d.
+
+    La distanza è euclidea 3D dall'origine (il nucleo è fisso al centro, D7).
+    """
 
     def _mondo(self):
-        return World(x=0.0, y=0.0, radius_outer=500.0, shells=[10.0, 20.0, 30.0])
+        return World(width=1000.0, depth=620.0, shells=[10.0, 20.0, 30.0])
 
     def test_centro_mondo_nel_primo_guscio(self):
-        isola = Isola(id="i1", nome="A", x=0.0, y=0.0, raggio=1.0)
+        isola = Isola(nome="A", x=0.0, y=0.0, z=0.0, lunghezza=1.0, altezza=1.0, profondita=1.0)
         assert determina_guscio(isola, self._mondo()) == 0
 
     def test_dentro_il_primo_guscio(self):
         # Boundary: distanza <= raggio del guscio → appartiene a quel guscio
-        isola = Isola(id="i1", nome="A", x=5.0, y=5.0, raggio=1.0)  # d ≈ 7.07 ≤ 10
+        isola = Isola(nome="A", x=5.0, y=5.0, z=5.0, lunghezza=1.0, altezza=1.0, profondita=1.0)  # d ≈ 8.66 ≤ 10
         assert determina_guscio(isola, self._mondo()) == 0
 
     def test_tra_primo_e_secondo_guscio(self):
-        isola = Isola(id="i1", nome="A", x=15.0, y=0.0, raggio=1.0)  # 10 < 15 ≤ 20
+        isola = Isola(nome="A", x=15.0, y=0.0, z=0.0, lunghezza=1.0, altezza=1.0, profondita=1.0)  # 10 < 15 ≤ 20
         assert determina_guscio(isola, self._mondo()) == 1
 
     def test_boundary_esattamente_sul_raggio_del_guscio(self):
-        isola = Isola(id="i1", nome="A", x=20.0, y=0.0, raggio=1.0)  # d == 20 → guscio 1
+        isola = Isola(nome="A", x=20.0, y=0.0, z=0.0, lunghezza=1.0, altezza=1.0, profondita=1.0)  # d == 20 → guscio 1
         assert determina_guscio(isola, self._mondo()) == 1
 
     def test_terzo_guscio(self):
-        isola = Isola(id="i1", nome="A", x=0.0, y=25.0, raggio=1.0)  # 20 < 25 ≤ 30
+        isola = Isola(nome="A", x=0.0, y=25.0, z=0.0, lunghezza=1.0, altezza=1.0, profondita=1.0)  # 20 < 25 ≤ 30
         assert determina_guscio(isola, self._mondo()) == 2
 
-    def test_oltre_tutti_i_gusci_restituisce_none(self):
-        isola = Isola(id="i1", nome="A", x=100.0, y=0.0, raggio=1.0)  # d > 30
-        assert determina_guscio(isola, self._mondo()) is None
+    def test_distanza_3D_non_solo_orizzontale(self):
+        # La distanza considera tutti e tre gli assi: sqrt(16+9+0) = 5 ≤ 10
+        isola = Isola(nome="A", x=4.0, y=3.0, z=0.0, lunghezza=1.0, altezza=1.0, profondita=1.0)
+        assert determina_guscio(isola, self._mondo()) == 0
 
-    def test_usa_il_centro_del_mondo(self):
-        # Le distanze sono relative al centro del mondo (world.x, world.y)
-        mondo = World(x=10.0, y=0.0, radius_outer=500.0, shells=[10.0, 20.0, 30.0])
-        isola = Isola(id="i1", nome="A", x=15.0, y=0.0, raggio=1.0)  # d = 5 ≤ 10
-        assert determina_guscio(isola, mondo) == 0
+    def test_oltre_tutti_i_gusci_restituisce_none(self):
+        isola = Isola(nome="A", x=100.0, y=0.0, z=0.0, lunghezza=1.0, altezza=1.0, profondita=1.0)  # d > 30
+        assert determina_guscio(isola, self._mondo()) is None
 
 
 # ---------------------------------------------------------------------------
@@ -426,20 +462,27 @@ class TestDeterminismo:
 
 
 # ---------------------------------------------------------------------------
-# Persistenza JSON con schema versionato (product-spec #05)
+# Persistenza JSON schema v2.0.0 (product-spec #11, decisione D10)
 # ---------------------------------------------------------------------------
 
 
 class TestPersistenza:
-    """Test su save_world/load_world: schema versionato e integrità dei dati."""
+    """Test su save_world/load_world: schema v2.0.0 flat e integrità dei dati."""
 
     def _mondo_esempio(self):
         world = World(
-            x=1.0, y=-2.0, radius_outer=500.0, shells=[10.0, 20.0, 30.0], seed=99
+            width=1000.0, depth=620.0, radius=47.0, shells=[115.0, 205.0, 285.0],
+            collision_enabled=True, guides_visible=False,
         )
         islands = [
-            Isola(id="i1", nome="Isola A", x=10.5, y=20.3, raggio=5.0, seed=1),
-            Isola(id="i2", nome="Isola B", x=-3.0, y=7.0, raggio=2.5),
+            Isola(
+                nome="Isola A", x=10.5, y=20.3, z=-4.0, lunghezza=8.0, altezza=3.0,
+                profondita=5.0, seed=1, guscio=0, ordine_creazione=0,
+            ),
+            Isola(
+                nome="Isola B", x=-3.0, y=7.0, z=2.0, lunghezza=2.0, altezza=1.5,
+                profondita=2.5, seed=99, guscio=1, ordine_creazione=1,
+            ),
         ]
         return world, islands
 
@@ -450,41 +493,57 @@ class TestPersistenza:
         save_world(world, islands, str(out))
 
         loaded = load_world(str(out))
-        assert loaded["data"]["world"] == asdict(world)
-        assert loaded["data"]["islands"] == [asdict(i) for i in islands]
+        assert loaded["settings"] == {
+            "width": 1000.0,
+            "depth": 620.0,
+            "radius": 47.0,
+            "shells": [115.0, 205.0, 285.0],
+            "collision_enabled": True,
+            "guides_visible": False,
+        }
+        assert loaded["islands"] == [asdict(i) for i in islands]
 
-    def test_schema_versionato_con_campi_obbligatori(self, tmp_path):
-        # Vincolo product-spec #05: schema con version, timestamp, schema, data
+    def test_schema_v2_con_campi_obbligatori(self, tmp_path):
+        # Schema D10: version + settings + current_turn + islands + turn_history
         world, islands = self._mondo_esempio()
         out = tmp_path / "mondo.json"
         save_world(world, islands, str(out))
 
         loaded = load_world(str(out))
-        assert set(loaded.keys()) >= {"version", "timestamp", "schema", "data"}
-        assert loaded["version"] == SCHEMA_VERSION
+        assert set(loaded.keys()) == {"version", "settings", "current_turn", "islands", "turn_history"}
+        assert loaded["version"] == SCHEMA_VERSION == "2.0.0"
 
-    def test_timestamp_iso_parseabile(self, tmp_path):
+    def test_current_turn_e_turn_history_preservati(self, tmp_path):
+        # Lo stato del turno deve sopravvivere al roundtrip (ripresa deterministica)
+        world, islands = self._mondo_esempio()
+        out = tmp_path / "mondo.json"
+        history = [{"turno": 1, "isole": []}]
+        save_world(world, islands, str(out), current_turn=5, turn_history=history)
+
+        loaded = load_world(str(out))
+        assert loaded["current_turn"] == 5
+        assert loaded["turn_history"] == history
+
+    def test_current_turn_default_a_1(self, tmp_path):
         world, islands = self._mondo_esempio()
         out = tmp_path / "mondo.json"
         save_world(world, islands, str(out))
 
         loaded = load_world(str(out))
-        # Il timestamp deve essere un ISO timestamp valido (parseabile)
-        parsed = datetime.fromisoformat(loaded["timestamp"])
-        assert parsed.tzinfo is not None  # timestamp in UTC
+        assert loaded["current_turn"] == 1
+        assert loaded["turn_history"] == []
 
-    def test_schema_descrive_mondo_e_isole(self, tmp_path):
+    def test_schema_non_contiene_obstacles(self, tmp_path):
+        # D10: gli obstacles statici sono RIMOSSI dallo schema
         world, islands = self._mondo_esempio()
         out = tmp_path / "mondo.json"
         save_world(world, islands, str(out))
 
-        loaded = load_world(str(out))
-        assert loaded["schema"]["world"]["radius_outer"] == 500.0
-        assert loaded["schema"]["world"]["shells"] == [10.0, 20.0, 30.0]
-        assert [i["id"] for i in loaded["schema"]["islands"]] == ["i1", "i2"]
+        testo = out.read_text(encoding="utf-8")
+        assert "obstacles" not in testo
 
     def test_json_umanamente_leggibile_indentato(self, tmp_path):
-        # Vincolo product-spec #05: formato JSON umano-leggibile (indentazione)
+        # Formato JSON umano-leggibile (indentazione)
         world, islands = self._mondo_esempio()
         out = tmp_path / "mondo.json"
         save_world(world, islands, str(out))
@@ -501,12 +560,12 @@ class TestPersistenza:
 
     def test_save_mondo_senza_isole(self, tmp_path):
         # Boundary: mondo valido con lista isole vuota
-        world = World(x=0.0, y=0.0, radius_outer=100.0)
+        world = World(width=1000.0, depth=620.0)
         out = tmp_path / "vuoto.json"
         save_world(world, [], str(out))
 
         loaded = load_world(str(out))
-        assert loaded["data"]["islands"] == []
+        assert loaded["islands"] == []
 
     def test_load_file_senza_version_solleva_errore(self, tmp_path):
         # Validazione schema versionato: il campo 'version' è obbligatorio
@@ -515,12 +574,21 @@ class TestPersistenza:
         with pytest.raises(ValueError, match="version"):
             load_world(str(bad))
 
-    def test_load_file_senza_data_solleva_errore(self, tmp_path):
-        bad = tmp_path / "bad.json"
+    def test_load_schema_vecchio_v1_solleva_errore(self, tmp_path):
+        # Breaking change: i file con schema precedente (es. 1.1.0) non sono validi
+        bad = tmp_path / "old.json"
         bad.write_text(
-            '{"version": "1.0.0", "timestamp": "x", "schema": {}}', encoding="utf-8"
+            '{"version": "1.1.0", "timestamp": "x", "schema": {}, "data": {}}',
+            encoding="utf-8",
         )
-        with pytest.raises(ValueError, match="data"):
+        with pytest.raises(ValueError, match="[Ss]chema"):
+            load_world(str(bad))
+
+    def test_load_file_senza_campi_d10_solleva_errore(self, tmp_path):
+        # Schema 2.0.0 ma senza i campi D10 obbligatori
+        bad = tmp_path / "bad.json"
+        bad.write_text('{"version": "2.0.0", "settings": {}}', encoding="utf-8")
+        with pytest.raises(ValueError, match="current_turn"):
             load_world(str(bad))
 
     def test_load_json_non_oggetto_solleva_errore(self, tmp_path):

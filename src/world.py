@@ -1,12 +1,15 @@
-"""Modelli del mondo e delle isole (Issue #15/#02).
+"""Modelli del mondo e delle isole 3D (Issue #15/#02, decisione D1 issue #27).
 
-Fonte di verità: docs/product-spec.md, requisito #01 "Modello mondo e isole".
+Fonte di verità: docs/product-spec.md v2.0.0, requisito #02 "Modello del
+mondo e delle isole" (modello tridimensionale, riconciliazione issue #27).
 
 Vincoli principali:
-- Coordinate come numeri reali (float/int)
-- Raggio esterno del mondo positivo (> 0)
-- Gusci concentrici ordinati in modo crescente, tutti < radius_outer
-- Seed intero POSITIVO obbligatorio per il determinismo (spec #06)
+- Mondo 3D definito da dimensioni orizzontali width/depth (positive)
+- Nucleo fisso al centro con raggio configurabile (default 47, D7)
+- Gusci concentrici ordinati in modo crescente (default [115, 205, 285])
+- Isole con posizione XYZ e dimensioni L/H/D positive
+- Spostamento base per asse ± variazione massima opzionale (D4)
+- Seed intero POSITIVO obbligatorio per isola per il determinismo (#06)
 """
 
 from __future__ import annotations
@@ -31,92 +34,108 @@ def _is_number(value: object) -> bool:
 
 @dataclass(frozen=True)
 class World:
-    """Rappresenta il mondo con coordinate, dimensioni e gusci concentrici.
+    """Rappresenta il mondo tridimensionale con nucleo e gusci concentrici.
 
     Attributi:
-        x: Coordinate X del centro del mondo (numero reale).
-        y: Coordinate Y del centro del mondo (numero reale).
-        radius_outer: Raggio esterno massimo del mondo, deve essere > 0.
+        width: Dimensione orizzontale X del mondo (numero reale > 0).
+        depth: Dimensione orizzontale Z del mondo (numero reale > 0).
+        radius: Raggio del nucleo, entità fissa al centro del mondo
+            (default 47.0, decisione D7 issue #27); deve essere > 0.
         shells: Raggi dei gusci concentrici, ordinati in modo crescente e
-            strettamente minori di radius_outer (default [10.0, 20.0, 30.0]).
-        seed: Seed intero positivo (> 0) per il comportamento deterministico
-            della simulazione (product-spec #06).
+            strettamente positivi (default [115.0, 205.0, 285.0]).
+        collision_enabled: Se la collisione con il nucleo è attiva
+            (default True, D7); disattivabile dal master (#16/#03).
+        guides_visible: Visibilità dei cerchi guida nelle proiezioni
+            (default True, D8); non influenza la simulazione.
     """
 
-    x: float
-    y: float
-    radius_outer: float
-    shells: list[float] = field(default_factory=lambda: [10.0, 20.0, 30.0])
-    seed: int = 42
+    width: float
+    depth: float
+    radius: float = 47.0
+    shells: list[float] = field(default_factory=lambda: [115.0, 205.0, 285.0])
+    collision_enabled: bool = True
+    guides_visible: bool = True
 
     def __post_init__(self) -> None:
-        """Valida gli attributi secondo i vincoli della product-spec #01."""
-        if not _is_number(self.x) or not _is_number(self.y):
-            raise TypeError("Le coordinate x e y devono essere numeri (float)")
+        """Valida gli attributi secondo i vincoli della product-spec #02."""
+        if not _is_number(self.width):
+            raise TypeError("width deve essere un numero (float)")
+        if self.width <= 0:
+            raise ValueError("width deve essere positivo (> 0)")
 
-        if not _is_number(self.radius_outer):
-            raise TypeError("radius_outer deve essere un numero")
-        if self.radius_outer <= 0:
-            raise ValueError("radius_outer deve essere positivo (> 0)")
+        if not _is_number(self.depth):
+            raise TypeError("depth deve essere un numero (float)")
+        if self.depth <= 0:
+            raise ValueError("depth deve essere positivo (> 0)")
 
-        if isinstance(self.seed, bool) or not isinstance(self.seed, int):
-            raise TypeError("seed deve essere un intero")
-        if self.seed <= 0:
-            raise ValueError("Seed deve essere intero POSITIVO (> 0)")
+        if not _is_number(self.radius):
+            raise TypeError("radius (nucleo) deve essere un numero")
+        if self.radius <= 0:
+            raise ValueError("radius (nucleo) deve essere positivo (> 0)")
 
         for shell in self.shells:
             if not _is_number(shell):
                 raise TypeError(f"Shell {shell!r} non è un numero valido")
-            if shell <= 0 or shell >= self.radius_outer:
+            if shell <= 0:
                 raise ValueError(
-                    f"Shell {shell} fuori range valido (deve essere > 0 e < radius_outer)"
+                    f"Shell {shell} fuori range valido (deve essere > 0)"
                 )
 
-        # Vincolo product-spec #01: gusci concentrici ordinati in modo crescente
+        # Vincolo product-spec #02: gusci concentrici ordinati in modo crescente
         if any(a >= b for a, b in zip(self.shells, self.shells[1:])):
             raise ValueError("I gusci devono essere ordinati in modo crescente")
+
+        if not isinstance(self.collision_enabled, bool):
+            raise TypeError("collision_enabled deve essere un booleano")
+        if not isinstance(self.guides_visible, bool):
+            raise TypeError("guides_visible deve essere un booleano")
 
 
 @dataclass(frozen=True)
 class Isola:
-    """Rappresenta un'isola fluttuante nel mondo.
+    """Rappresenta un'isola fluttuante nel mondo tridimensionale.
 
     Attributi:
-        id: Identificativo univoco non vuoto (es. "i1", "isla-principale").
         nome: Nome dell'isola, non vuoto e massimo 50 caratteri.
         x: Coordinate X dell'isola nel sistema cartesiano del mondo.
         y: Coordinate Y dell'isola nel sistema cartesiano del mondo.
-        raggio: Raggio dell'isola, deve essere positivo (> 0).
+        z: Coordinate Z dell'isola nel sistema cartesiano del mondo.
+        lunghezza: Dimensione L dell'isola, deve essere positiva (> 0).
+        altezza: Dimensione H dell'isola, deve essere positiva (> 0).
+        profondita: Dimensione D dell'isola, deve essere positiva (> 0).
+        spostamento_base_x/y/z: Spostamento base per asse (D4); valori
+            negativi ammessi (governano la direzione del moto per asse).
+        variazione_max_x/y/z: Variazione massima opzionale per asse
+            (>= 0 o None); None significa che su quell'asse si applica solo
+            lo spostamento base (#19/#06).
         seed: Seed intero POSITIVO (> 0) per il determinismo; mai zero o
             negativo (product-spec #06). Default 42.
-        velocita: Velocità scalare di spostamento (>= 0); la direzione governa
-            l'angolo di moto (product-spec #01 "variazioni", #03 movimento).
-        direzione: Angolo di direzione in gradi; valori non normalizzati sono
-            ammessi (la normalizzazione spetta al movimento, issue #19/#06).
         guscio: Indice del guscio concentrico assegnato all'isola (>= 0),
             impostato dal master (issue #17/#04); None se non ancora assegnato.
         ordine_creazione: Posizione sequenziale di creazione dell'isola
-            (>= 0, product-spec #01 "ordine creazione"); None se non assegnato.
+            (>= 0, product-spec #02); usato come tie-breaker nelle collisioni
+            (D6). None se non assegnato.
     """
 
-    id: str
     nome: str
     x: float
     y: float
-    raggio: float
+    z: float
+    lunghezza: float
+    altezza: float
+    profondita: float
+    spostamento_base_x: float = 0.0
+    spostamento_base_y: float = 0.0
+    spostamento_base_z: float = 0.0
+    variazione_max_x: float | None = None
+    variazione_max_y: float | None = None
+    variazione_max_z: float | None = None
     seed: int = 42
-    velocita: float = 0.0
-    direzione: float = 0.0
     guscio: int | None = None
     ordine_creazione: int | None = None
 
     def __post_init__(self) -> None:
-        """Valida gli attributi secondo i vincoli della product-spec #01/#02."""
-        if not isinstance(self.id, str):
-            raise TypeError("L'ID dell'isola deve essere una stringa")
-        if not self.id or len(self.id.strip()) == 0:
-            raise ValueError("ID non può essere vuoto")
-
+        """Valida gli attributi secondo i vincoli della product-spec #02."""
         if not isinstance(self.nome, str):
             raise TypeError("Il nome dell'isola deve essere una stringa")
         if not self.nome or len(self.nome.strip()) == 0:
@@ -124,27 +143,44 @@ class Isola:
         if len(self.nome) > 50:
             raise ValueError("Nome max 50 caratteri")
 
-        if not _is_number(self.x) or not _is_number(self.y):
-            raise TypeError("Le coordinate x e y devono essere numeri (float)")
+        for asse in ("x", "y", "z"):
+            valore = getattr(self, asse)
+            if not _is_number(valore):
+                raise TypeError(f"La coordinata {asse} deve essere un numero (float)")
 
-        if not _is_number(self.raggio):
-            raise TypeError("Il raggio deve essere un numero")
-        if self.raggio <= 0:
-            raise ValueError("Raggio deve essere positivo (> 0)")
+        for dimensione in ("lunghezza", "altezza", "profondita"):
+            valore = getattr(self, dimensione)
+            if not _is_number(valore):
+                raise TypeError(f"{dimensione.capitalize()} deve essere un numero")
+            if valore <= 0:
+                raise ValueError(
+                    f"{dimensione.capitalize()} deve essere positiva (> 0)"
+                )
+
+        for asse in ("x", "y", "z"):
+            valore = getattr(self, f"spostamento_base_{asse}")
+            if not _is_number(valore):
+                raise TypeError(
+                    f"Lo spostamento base per l'asse {asse.upper()} deve essere un numero"
+                )
+
+        for asse in ("x", "y", "z"):
+            valore = getattr(self, f"variazione_max_{asse}")
+            if valore is None:
+                continue
+            if not _is_number(valore):
+                raise TypeError(
+                    f"La variazione massima per l'asse {asse.upper()} deve essere un numero o None"
+                )
+            if valore < 0:
+                raise ValueError(
+                    f"La variazione massima per l'asse {asse.upper()} non può essere negativa (>= 0)"
+                )
 
         if isinstance(self.seed, bool) or not isinstance(self.seed, int):
             raise TypeError("Seed deve essere intero POSITIVO (> 0)")
         if self.seed <= 0:
             raise ValueError("Seed deve essere intero POSITIVO (> 0)")
-
-        # Variazioni per lo spostamento (product-spec #01/#03)
-        if not _is_number(self.velocita):
-            raise TypeError("La velocità deve essere un numero")
-        if self.velocita < 0:
-            raise ValueError("Velocità non può essere negativa (>= 0)")
-
-        if not _is_number(self.direzione):
-            raise TypeError("La direzione deve essere un numero")
 
         # Guscio assegnato: indice intero >= 0 oppure None (non ancora assegnato)
         if self.guscio is not None:
@@ -153,7 +189,7 @@ class Isola:
             if self.guscio < 0:
                 raise ValueError("Il guscio deve essere un indice >= 0")
 
-        # Ordine di creazione sequenziale (product-spec #01)
+        # Ordine di creazione sequenziale (product-spec #02)
         if self.ordine_creazione is not None:
             if isinstance(self.ordine_creazione, bool) or not isinstance(
                 self.ordine_creazione, int
@@ -166,20 +202,19 @@ class Isola:
 def determina_guscio(isola: Isola, world: World) -> int | None:
     """Deriva l'indice del guscio in cui cade il centro dell'isola.
 
-    Regola deterministica (product-spec #01): l'isola appartiene al primo
-    guscio il cui raggio è maggiore o uguale alla distanza del centro
-    dell'isola dal centro del mondo. Se la distanza supera tutti i raggi dei
-    gusci, restituisce ``None`` (l'isola è fuori dai gusci ma eventualmente
-    ancora dentro ``radius_outer``).
+    Regola deterministica (product-spec #02): l'isola appartiene al primo
+    guscio il cui raggio è maggiore o uguale alla distanza 3D del centro
+    dell'isola dal centro del mondo (l'origine; il nucleo è fisso al centro,
+    D7). Se la distanza supera tutti i raggi dei gusci, restituisce ``None``.
 
     Args:
         isola: L'isola di cui si vuole determinare il guscio.
-        world: Il mondo contenente i gusci concentrici e il centro.
+        world: Il mondo contenente i gusci concentrici.
 
     Returns:
         L'indice del guscio (0-based) oppure None se oltre l'ultimo guscio.
     """
-    distanza = math.hypot(isola.x - world.x, isola.y - world.y)
+    distanza = math.sqrt(isola.x**2 + isola.y**2 + isola.z**2)
     for indice, raggio in enumerate(world.shells):
         if distanza <= raggio:
             return indice
