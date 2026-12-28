@@ -1,15 +1,18 @@
-"""Modelli del mondo e delle isole 3D (Issue #15/#02, decisione D1 issue #27).
+"""Modelli del mondo, del nucleo e delle isole 3D (Issue #15/#02 + #16/#03).
 
-Fonte di verità: docs/product-spec.md v2.0.0, requisito #02 "Modello del
-mondo e delle isole" (modello tridimensionale, riconciliazione issue #27).
+Fonte di verità: docs/product-spec.md v2.0.0, requisiti #02 "Modello del
+mondo e delle isole" (modello tridimensionale, riconciliazione issue #27) e
+#03 "Configurazione del mondo e del nucleo" (issue GitHub #16).
 
 Vincoli principali:
 - Mondo 3D definito da dimensioni orizzontali width/depth (positive)
-- Nucleo fisso al centro con raggio configurabile (default 47, D7)
+- Nucleo: entità concreta ``Nucleo`` fissa al centro, raggio configurabile
+  (default 47) e collisione attiva di default e disattivabile (D7, #16/#03)
 - Gusci concentrici ordinati in modo crescente (default [115, 205, 285])
 - Isole con posizione XYZ e dimensioni L/H/D positive
 - Spostamento base per asse ± variazione massima opzionale (D4)
 - Seed intero POSITIVO obbligatorio per isola per il determinismo (#06)
+- Configurazione atomica: ``aggiorna_configurazione`` applica solo input validi
 """
 
 from __future__ import annotations
@@ -33,47 +36,162 @@ def _is_number(value: object) -> bool:
 
 
 @dataclass(frozen=True)
+class Nucleo:
+    """Entità concreta del nucleo centrale del mondo (#16/#03, decisione D7).
+
+    Il nucleo è fisso al centro del mondo (origine del sistema cartesiano) ed
+    è caratterizzato da un raggio configurabile e dallo stato della collisione.
+
+    Attributi:
+        raggio: Raggio del nucleo, numero reale positivo (> 0); default 47.0
+            (valore del design doc, D7).
+        collision_enabled: Se la collisione delle isole con il nucleo è attiva
+            (default True, D7); disattivabile dal master (#16/#03). La logica
+            di blocco effettiva è scope di #21/#08: qui il nucleo espone solo
+            lo stato e la geometria di base.
+    """
+
+    raggio: float = 47.0
+    collision_enabled: bool = True
+
+    def __post_init__(self) -> None:
+        """Valida gli attributi secondo i vincoli della product-spec #16."""
+        if not _is_number(self.raggio):
+            raise TypeError("radius (nucleo) deve essere un numero")
+        if self.raggio <= 0:
+            raise ValueError("radius (nucleo) deve essere positivo (> 0)")
+
+        if not isinstance(self.collision_enabled, bool):
+            raise TypeError("collision_enabled deve essere un booleano")
+
+    @property
+    def collisione_attiva(self) -> bool:
+        """True se la collisione con il nucleo blocca (D7).
+
+        Alias semantico di ``collision_enabled`` pensato per il consumo da parte
+        della logica di collisione (#21/#08): "il nucleo blocca solo se
+        collision_enabled è attivo".
+        """
+        return self.collision_enabled
+
+    def distanza_da_centro(self, x: float, y: float, z: float) -> float:
+        """Distanza euclidea 3D tra un punto e il centro del mondo (origine).
+
+        Il nucleo è fisso all'origine (D7), quindi questa è la distanza dal
+        centro del nucleo. Gli input devono essere numeri reali finiti:
+        NaN/infiniti vengono rifiutati perché minerebbero il determinismo
+        della simulazione (product-spec #06).
+
+        Args:
+            x: Coordinata X del punto.
+            y: Coordinata Y del punto.
+            z: Coordinata Z del punto.
+
+        Returns:
+            La distanza euclidea dal centro del mondo.
+
+        Raises:
+            TypeError: Se x, y o z non sono numeri reali finiti.
+        """
+        for nome, valore in (("x", x), ("y", y), ("z", z)):
+            if not _is_number(valore):
+                raise TypeError(f"La coordinata {nome} deve essere un numero (float)")
+        return math.sqrt(x**2 + y**2 + z**2)
+
+
+@dataclass(frozen=True)
 class World:
     """Rappresenta il mondo tridimensionale con nucleo e gusci concentrici.
 
     Attributi:
         width: Dimensione orizzontale X del mondo (numero reale > 0).
         depth: Dimensione orizzontale Z del mondo (numero reale > 0).
-        radius: Raggio del nucleo, entità fissa al centro del mondo
-            (default 47.0, decisione D7 issue #27); deve essere > 0.
         shells: Raggi dei gusci concentrici, ordinati in modo crescente e
             strettamente positivi (default [115.0, 205.0, 285.0]).
-        collision_enabled: Se la collisione con il nucleo è attiva
-            (default True, D7); disattivabile dal master (#16/#03).
         guides_visible: Visibilità dei cerchi guida nelle proiezioni
             (default True, D8); non influenza la simulazione.
+        nucleo: Entità concreta del nucleo centrale (#16/#03, D7): raggio
+            configurabile (default 47.0) e collisione attiva di default.
+
+    Proprietà di compatibilità (delegano al nucleo, D7):
+        radius: Raggio del nucleo (``nucleo.raggio``).
+        collision_enabled: Stato della collisione con il nucleo
+            (``nucleo.collision_enabled``).
+
+    Il costruttore accetta due forme mutuamente esclusive per il nucleo:
+    ``nucleo=Nucleo(...)`` (forma esplicita, consigliata) oppure i campi
+    legacy piatti ``radius=...`` / ``collision_enabled=...``.
     """
 
     width: float
     depth: float
-    radius: float = 47.0
     shells: list[float] = field(default_factory=lambda: [115.0, 205.0, 285.0])
-    collision_enabled: bool = True
     guides_visible: bool = True
+    nucleo: Nucleo = field(default_factory=Nucleo)
 
-    def __post_init__(self) -> None:
-        """Valida gli attributi secondo i vincoli della product-spec #02."""
-        if not _is_number(self.width):
+    def __init__(
+        self,
+        width: float,
+        depth: float,
+        shells: list[float] | None = None,
+        guides_visible: bool = True,
+        *,
+        nucleo: Nucleo | None = None,
+        radius: float | None = None,
+        collision_enabled: bool | None = None,
+    ) -> None:
+        """Costruisce un World validato in modo atomico (tutto o niente).
+
+        Se qualsiasi input è non valido viene sollevata eccezione e nessun
+        stato parziale viene creato ("gli input non validi non vengono
+        applicati", product-spec #16/#03).
+
+        Args:
+            width: Dimensione orizzontale X (> 0).
+            depth: Dimensione orizzontale Z (> 0).
+            shells: Raggi dei gusci concentrici (default [115, 205, 285]).
+            guides_visible: Visibilità cerchi guida (default True, D8).
+            nucleo: Entità Nucleo esplicita; in conflitto con i campi legacy.
+            radius: Raggio del nucleo (forma legacy piatta); equivale a
+                ``nucleo=Nucleo(raggio=radius)``.
+            collision_enabled: Collisione nucleo (forma legacy piatta);
+                equivale a ``nucleo=Nucleo(collision_enabled=...)``.
+
+        Raises:
+            TypeError: Se un valore non è del tipo atteso, o se vengono
+                passati insieme ``nucleo`` e i campi legacy.
+            ValueError: Se un valore viola i vincoli di dominio (es. width
+                <= 0, gusci non ordinati in modo crescente).
+        """
+        if nucleo is not None and (radius is not None or collision_enabled is not None):
+            raise TypeError(
+                "Specificare 'nucleo' oppure i campi legacy 'radius'/"
+                "'collision_enabled', non entrambi"
+            )
+
+        # Validazione in ordine di campo, prima di ogni assegnazione: il World
+        # è frozen e viene popolato solo se tutto risulta valido.
+        if not _is_number(width):
             raise TypeError("width deve essere un numero (float)")
-        if self.width <= 0:
+        if width <= 0:
             raise ValueError("width deve essere positivo (> 0)")
 
-        if not _is_number(self.depth):
+        if not _is_number(depth):
             raise TypeError("depth deve essere un numero (float)")
-        if self.depth <= 0:
+        if depth <= 0:
             raise ValueError("depth deve essere positivo (> 0)")
 
-        if not _is_number(self.radius):
-            raise TypeError("radius (nucleo) deve essere un numero")
-        if self.radius <= 0:
-            raise ValueError("radius (nucleo) deve essere positivo (> 0)")
+        if nucleo is None:
+            raggio = 47.0 if radius is None else radius
+            collisione = True if collision_enabled is None else collision_enabled
+            nucleo = Nucleo(raggio=raggio, collision_enabled=collisione)
+        elif not isinstance(nucleo, Nucleo):
+            raise TypeError("nucleo deve essere un'istanza di Nucleo")
 
-        for shell in self.shells:
+        shells_valori = list(
+            [115.0, 205.0, 285.0] if shells is None else shells
+        )
+        for shell in shells_valori:
             if not _is_number(shell):
                 raise TypeError(f"Shell {shell!r} non è un numero valido")
             if shell <= 0:
@@ -82,13 +200,82 @@ class World:
                 )
 
         # Vincolo product-spec #02: gusci concentrici ordinati in modo crescente
-        if any(a >= b for a, b in zip(self.shells, self.shells[1:])):
+        if any(a >= b for a, b in zip(shells_valori, shells_valori[1:])):
             raise ValueError("I gusci devono essere ordinati in modo crescente")
 
-        if not isinstance(self.collision_enabled, bool):
-            raise TypeError("collision_enabled deve essere un booleano")
-        if not isinstance(self.guides_visible, bool):
+        if not isinstance(guides_visible, bool):
             raise TypeError("guides_visible deve essere un booleano")
+
+        object.__setattr__(self, "width", width)
+        object.__setattr__(self, "depth", depth)
+        object.__setattr__(self, "shells", shells_valori)
+        object.__setattr__(self, "guides_visible", guides_visible)
+        object.__setattr__(self, "nucleo", nucleo)
+
+    @property
+    def radius(self) -> float:
+        """Raggio del nucleo (delega a ``nucleo.raggio``, D7)."""
+        return self.nucleo.raggio
+
+    @property
+    def collision_enabled(self) -> bool:
+        """Stato della collisione con il nucleo (delega, D7)."""
+        return self.nucleo.collision_enabled
+
+
+def aggiorna_configurazione(
+    world: World,
+    *,
+    width: float | None = None,
+    depth: float | None = None,
+    raggio_nucleo: float | None = None,
+    shells: list[float] | None = None,
+    collision_enabled: bool | None = None,
+    guides_visible: bool | None = None,
+) -> World:
+    """Aggiorna la configurazione del mondo in modo atomico (#16/#03).
+
+    Il master modifica le impostazioni tramite questa funzione: per ogni
+    parametro omesso (``None``) viene mantenuto il valore corrente del
+    ``world``. La funzione restituisce un **nuovo** ``World`` validato; se
+    qualsiasi input è non valido solleva TypeError/ValueError e il mondo
+    originale (immutabile, frozen) resta invariato — "gli input non validi
+    non vengono applicati" (product-spec #16).
+
+    Args:
+        world: Mondo corrente da aggiornare (non viene modificato).
+        width: Nuova dimensione orizzontale X (> 0), se da cambiare.
+        depth: Nuova dimensione orizzontale Z (> 0), se da cambiare.
+        raggio_nucleo: Nuovo raggio del nucleo (> 0, D7), se da cambiare.
+        shells: Nuovi raggi dei gusci concentrici (ordinati in modo crescente);
+            sostituiscono wholly la lista corrente, se da cambiare.
+        collision_enabled: Nuovo stato della collisione con il nucleo (D7).
+        guides_visible: Nuova visibilità dei cerchi guida (D8); non influenza
+            la simulazione.
+
+    Returns:
+        Un nuovo ``World`` con la configurazione aggiornata e validata.
+
+    Raises:
+        TypeError: Se un valore non è del tipo atteso.
+        ValueError: Se un valore viola i vincoli di dominio (es. width <= 0,
+            gusci non ordinati in modo crescente).
+    """
+    nuovo_raggio = world.nucleo.raggio if raggio_nucleo is None else raggio_nucleo
+    nuova_collisione = (
+        world.nucleo.collision_enabled
+        if collision_enabled is None
+        else collision_enabled
+    )
+    return World(
+        width=world.width if width is None else width,
+        depth=world.depth if depth is None else depth,
+        shells=list(world.shells) if shells is None else list(shells),
+        guides_visible=(
+            world.guides_visible if guides_visible is None else guides_visible
+        ),
+        nucleo=Nucleo(raggio=nuovo_raggio, collision_enabled=nuova_collisione),
+    )
 
 
 @dataclass(frozen=True)

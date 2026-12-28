@@ -19,8 +19,13 @@ from pathlib import Path
 
 import pytest
 
-from src.persistence.world import SCHEMA_VERSION, load_world, save_world
-from src.world import Isola, World, determina_guscio
+from src.persistence.world import (
+    SCHEMA_VERSION,
+    load_world,
+    save_world,
+    world_from_dict,
+)
+from src.world import Isola, Nucleo, World, aggiorna_configurazione, determina_guscio
 
 
 # ---------------------------------------------------------------------------
@@ -604,3 +609,322 @@ class TestPersistenza:
         out = Path(tmp_path) / "esiste.json"
         save_world(world, islands, str(out))
         assert load_world(str(out))["version"] == SCHEMA_VERSION
+
+
+# ---------------------------------------------------------------------------
+# Nucleo — entità concreta configurabile (Issue #16/#03, decisione D7)
+# ---------------------------------------------------------------------------
+
+
+class TestNucleo:
+    """Test sul dataclass Nucleo: raggio configurabile e collisione nucleo."""
+
+    def test_nucleo_default(self):
+        # D7: raggio di default 47 (design doc), collisione attiva di default
+        nucleo = Nucleo()
+        assert nucleo.raggio == 47.0
+        assert nucleo.collision_enabled is True
+
+    def test_nucleo_custom(self):
+        nucleo = Nucleo(raggio=60.0, collision_enabled=False)
+        assert nucleo.raggio == 60.0
+        assert nucleo.collision_enabled is False
+
+    def test_raggio_zero_non_valido(self):
+        # Vincolo: raggio del nucleo positivo (> 0), come per World.radius
+        with pytest.raises(ValueError, match="radius"):
+            Nucleo(raggio=0.0)
+
+    def test_raggio_negativo_non_valido(self):
+        with pytest.raises(ValueError, match="radius"):
+            Nucleo(raggio=-47.0)
+
+    def test_raggio_nan_non_valido(self):
+        # NaN sfugge ai confronti di range: va rifiutato esplicitamente
+        with pytest.raises((TypeError, ValueError)):
+            Nucleo(raggio=float("nan"))
+
+    def test_raggio_infinito_non_valido(self):
+        # inf passa il confronto > 0 ma produce geometria invalida
+        with pytest.raises((TypeError, ValueError)):
+            Nucleo(raggio=float("inf"))
+
+    def test_raggio_non_numerico_type_error(self):
+        with pytest.raises(TypeError):
+            Nucleo(raggio="grande")  # type: ignore[arg-type]
+
+    def test_raggio_bool_non_valido(self):
+        # bool è sottotipo di int: deve essere escluso esplicitamente
+        with pytest.raises(TypeError):
+            Nucleo(raggio=True)  # type: ignore[arg-type]
+
+    def test_collision_enabled_non_booleano_type_error(self):
+        with pytest.raises(TypeError):
+            Nucleo(collision_enabled="sì")  # type: ignore[arg-type]
+
+    def test_nucleo_frozen_immutabile(self):
+        nucleo = Nucleo()
+        with pytest.raises(FrozenInstanceError):
+            nucleo.raggio = 99.0
+
+    def test_nucleo_equality_valori_uguali(self):
+        assert Nucleo(raggio=60.0, collision_enabled=False) == Nucleo(
+            raggio=60.0, collision_enabled=False
+        )
+
+    def test_distanza_da_centro_origine(self):
+        # Il nucleo è fisso all'origine (D7): la distanza dal centro è 0
+        assert Nucleo().distanza_da_centro(0.0, 0.0, 0.0) == 0.0
+
+    def test_distanza_da_centro_valore_noti(self):
+        # Tripla pitagorica (0, 3, 4): distanza euclidea = 5
+        assert Nucleo().distanza_da_centro(0.0, 3.0, 4.0) == pytest.approx(5.0)
+
+    def test_distanza_da_centro_simmetrica(self):
+        # La distanza non dipende dal segno delle coordinate
+        nucleo = Nucleo()
+        assert nucleo.distanza_da_centro(1.0, -2.0, 3.0) == pytest.approx(
+            nucleo.distanza_da_centro(-1.0, 2.0, -3.0)
+        )
+
+    def test_distanza_da_centro_input_non_valido_type_error(self):
+        # NaN/inf minerebbero il determinismo: rifiutati come nel resto del modello
+        with pytest.raises(TypeError):
+            Nucleo().distanza_da_centro(float("nan"), 0.0, 0.0)
+
+    def test_collisione_attiva_riflette_collision_enabled(self):
+        # Alias semantico per la logica di collisione (#21/#08): D7
+        assert Nucleo().collisione_attiva is True
+        assert Nucleo(collision_enabled=False).collisione_attiva is False
+
+
+class TestWorldNucleo:
+    """Test di integrazione World ↔ Nucleo (D7: entità concreta contenuta)."""
+
+    def test_world_default_contiene_nucleo_default(self):
+        world = World(width=1000.0, depth=620.0)
+        assert isinstance(world.nucleo, Nucleo)
+        assert world.nucleo.raggio == 47.0
+        assert world.nucleo.collision_enabled is True
+
+    def test_world_radius_deleghi_al_nucleo(self):
+        # Compatibilità retroattiva: world.radius legge dal nucleo (D7)
+        world = World(width=1000.0, depth=620.0, radius=60.0)
+        assert world.radius == 60.0
+        assert world.nucleo.raggio == 60.0
+
+    def test_world_collision_enabled_deleghi_al_nucleo(self):
+        world = World(width=1000.0, depth=620.0, collision_enabled=False)
+        assert world.collision_enabled is False
+        assert world.nucleo.collision_enabled is False
+
+    def test_world_costruito_con_nucleo_custom(self):
+        nucleo = Nucleo(raggio=80.0, collision_enabled=False)
+        world = World(width=1000.0, depth=620.0, nucleo=nucleo)
+        assert world.nucleo == nucleo
+        assert world.radius == 80.0
+        assert world.collision_enabled is False
+
+    def test_world_nucleo_e_legacy_conflitto_type_error(self):
+        # Non si possono passare entrambe le forme: ambiguità → errore esplicito
+        with pytest.raises(TypeError, match="nucleo"):
+            World(
+                width=1000.0, depth=620.0,
+                nucleo=Nucleo(raggio=80.0), radius=60.0,
+            )
+
+    def test_world_nucleo_non_istanza_type_error(self):
+        # Il parametro nucleo accetta solo istanze di Nucleo
+        with pytest.raises(TypeError, match="Nucleo"):
+            World(width=1000.0, depth=620.0, nucleo={"raggio": 47.0})  # type: ignore[arg-type]
+
+    def test_world_frozen_nucleo_non_sostituibile(self):
+        world = World(width=1000.0, depth=620.0)
+        with pytest.raises(FrozenInstanceError):
+            world.nucleo = Nucleo(raggio=99.0)
+
+    def test_world_equality_dipende_anche_dal_nucleo(self):
+        w1 = World(width=1000.0, depth=620.0, radius=47.0)
+        w2 = World(width=1000.0, depth=620.0, radius=60.0)
+        assert w1 != w2
+
+
+# ---------------------------------------------------------------------------
+# aggiorna_configurazione — API atomica di configurazione (#16/#03)
+# ---------------------------------------------------------------------------
+
+
+class TestAggiornaConfigurazione:
+    """Test su aggiorna_configurazione: aggiornamento atomico e validato."""
+
+    def _world_base(self):
+        return World(
+            width=1000.0, depth=620.0, radius=47.0, shells=[115.0, 205.0, 285.0],
+            collision_enabled=True, guides_visible=True,
+        )
+
+    def test_senza_parametri_restituisce_copia_equivalente(self):
+        # Nessun parametro fornito: il world risultante è equivalente all'originale
+        base = self._world_base()
+        nuovo = aggiorna_configurazione(base)
+        assert nuovo == base
+        assert nuovo is not base  # sempre un nuovo oggetto (immutabilità)
+
+    def test_aggiorna_solo_width_mantiene_il_resto(self):
+        base = self._world_base()
+        nuovo = aggiorna_configurazione(base, width=2000.0)
+        assert nuovo.width == 2000.0
+        # Tutto il resto invariato
+        assert nuovo.depth == base.depth
+        assert nuovo.radius == base.radius
+        assert nuovo.shells == base.shells
+        assert nuovo.collision_enabled == base.collision_enabled
+        assert nuovo.guides_visible == base.guides_visible
+
+    def test_aggiorna_multiplo_in_una_chiamata(self):
+        base = self._world_base()
+        nuovo = aggiorna_configurazione(
+            base, width=800.0, depth=400.0, raggio_nucleo=30.0,
+            shells=[50.0, 150.0], collision_enabled=False, guides_visible=False,
+        )
+        assert nuovo.width == 800.0
+        assert nuovo.depth == 400.0
+        assert nuovo.radius == 30.0
+        assert nuovo.shells == [50.0, 150.0]
+        assert nuovo.collision_enabled is False
+        assert nuovo.guides_visible is False
+
+    def test_originale_non_modificato(self):
+        # L'atomicità: il world di partenza resta intatto dopo l'aggiornamento
+        base = self._world_base()
+        aggiorna_configurazione(base, width=9999.0, collision_enabled=False)
+        assert base.width == 1000.0
+        assert base.collision_enabled is True
+
+    def test_input_non_valido_solleva_e_non_applica(self):
+        # "Gli input non validi non vengono applicati" (product-spec #16)
+        base = self._world_base()
+        with pytest.raises(ValueError):
+            aggiorna_configurazione(base, width=-5.0)
+        # Il world originale è invariato e nessun world parziale viene creato
+        assert base.width == 1000.0
+
+    def test_shells_non_ordinate_solleva(self):
+        base = self._world_base()
+        with pytest.raises(ValueError, match="crescente"):
+            aggiorna_configurazione(base, shells=[300.0, 100.0])
+
+    def test_raggio_nucleo_zero_solleva(self):
+        base = self._world_base()
+        with pytest.raises(ValueError, match="radius"):
+            aggiorna_configurazione(base, raggio_nucleo=0.0)
+
+    def test_collision_enabled_non_booleano_solleva(self):
+        base = self._world_base()
+        with pytest.raises(TypeError):
+            aggiorna_configurazione(base, collision_enabled="sì")  # type: ignore[arg-type]
+
+    def test_guides_visible_non_booleano_solleva(self):
+        base = self._world_base()
+        with pytest.raises(TypeError):
+            aggiorna_configurazione(base, guides_visible=1)  # type: ignore[arg-type]
+
+    def test_aggiorna_collisione_disattivabile_e_riattivabile(self):
+        # D7: la collisione del nucleo è disattivabile e riattivabile
+        base = self._world_base()
+        off = aggiorna_configurazione(base, collision_enabled=False)
+        assert off.collision_enabled is False
+        on = aggiorna_configurazione(off, collision_enabled=True)
+        assert on.collision_enabled is True
+
+    def test_aggiorna_preserva_determinismo_dei_valori_non_toccati(self):
+        # Aggiornare un campo non deve alterare gli altri (configurazione stabile)
+        base = self._world_base()
+        nuovo = aggiorna_configurazione(base, guides_visible=False)
+        assert nuovo.width == 1000.0 and nuovo.depth == 620.0
+        assert nuovo.shells == [115.0, 205.0, 285.0]
+
+
+# ---------------------------------------------------------------------------
+# world_from_dict — ricostruzione del World dai settings JSON (#16/#03)
+# ---------------------------------------------------------------------------
+
+
+class TestWorldFromDict:
+    """Test su world_from_dict: reconstruction validata del modello dal dict."""
+
+    def _settings_completi(self):
+        return {
+            "width": 1000.0,
+            "depth": 620.0,
+            "radius": 47.0,
+            "shells": [115.0, 205.0, 285.0],
+            "collision_enabled": True,
+            "guides_visible": False,
+        }
+
+    def test_roundtrip_save_load_reconstruction(self, tmp_path):
+        # Salvare, ricaricare e ricostruire il World: deve essere equivalente
+        world = World(
+            width=1000.0, depth=620.0, radius=47.0, shells=[115.0, 205.0, 285.0],
+            collision_enabled=True, guides_visible=False,
+        )
+        out = tmp_path / "mondo.json"
+        save_world(world, [], str(out))
+
+        loaded = load_world(str(out))
+        ricostruito = world_from_dict(loaded)
+        assert ricostruito == world
+
+    def test_roundtrip_con_collisione_disattivata(self, tmp_path):
+        # D7: collision_enabled=False deve sopravvivere al roundtrip completo
+        world = World(width=800.0, depth=400.0, radius=30.0, collision_enabled=False)
+        out = tmp_path / "mondo.json"
+        save_world(world, [], str(out))
+
+        ricostruito = world_from_dict(load_world(str(out)))
+        assert ricostruito.collision_enabled is False
+        assert ricostruito.radius == 30.0
+        assert ricostruito.nucleo.collision_enabled is False
+
+    def test_settings_mancanti_solleva_valueerror(self):
+        # Ogni campo obbligatorio di settings deve essere presente (D10)
+        for campo in ("width", "depth", "radius", "shells", "collision_enabled", "guides_visible"):
+            settings = self._settings_completi()
+            del settings[campo]
+            with pytest.raises(ValueError, match=campo):
+                world_from_dict({"version": SCHEMA_VERSION, "settings": settings})
+
+    def test_settings_non_oggetto_solleva_valueerror(self):
+        with pytest.raises(ValueError, match="settings"):
+            world_from_dict({"version": SCHEMA_VERSION, "settings": "non-un-dict"})
+
+    def test_data_non_oggetto_solleva_valueerror(self):
+        with pytest.raises(ValueError, match="oggetto"):
+            world_from_dict(["no", "un", "dict"])
+
+    def test_valori_invalidi_propagano_validazione_dominio(self):
+        # La validazione di dominio (World/Nucleo) viene riusata: raggio <= 0
+        settings = self._settings_completi()
+        settings["radius"] = 0.0
+        with pytest.raises(ValueError, match="radius"):
+            world_from_dict({"version": SCHEMA_VERSION, "settings": settings})
+
+    def test_shells_non_ordinate_propagano_validazione(self):
+        settings = self._settings_completi()
+        settings["shells"] = [300.0, 100.0]
+        with pytest.raises(ValueError, match="crescente"):
+            world_from_dict({"version": SCHEMA_VERSION, "settings": settings})
+
+    def test_shells_non_lista_solleva_valueerror(self):
+        # shells deve essere una lista di raggi (non un valore scalare)
+        settings = self._settings_completi()
+        settings["shells"] = 285.0
+        with pytest.raises(ValueError, match="lista"):
+            world_from_dict({"version": SCHEMA_VERSION, "settings": settings})
+
+    def test_width_non_numerico_propaga_type_error(self):
+        settings = self._settings_completi()
+        settings["width"] = "grande"
+        with pytest.raises(TypeError):
+            world_from_dict({"version": SCHEMA_VERSION, "settings": settings})

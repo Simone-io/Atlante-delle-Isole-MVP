@@ -69,6 +69,14 @@ Questo documento registra le decisioni architetturali prese durante lo sviluppo 
 
 **Impatto:** modello e schema allineati esattamente a D1/D10; 80 test, coverage 100%.
 
+### Configurazione mondo e nucleo — scelte implementative (issue #16)
+**Decisione:** Tre scelte di design per la configurazione del mondo e del nucleo (#16/#03):
+1. **`Nucleo` come entità concreta contenuta in `World`:** nuovo dataclass frozen `Nucleo(raggio=47.0, collision_enabled=True)` con helper geometrico `distanza_da_centro(x, y, z)` e proprietà semantica `collisione_attiva`; `World` lo contiene nel campo `nucleo`. I campi piatti `radius`/`collision_enabled` restano accessibili come **proprietà delegate** (compatibilità retroattiva) e il costruttore accetta entrambe le forme — `nucleo=Nucleo(...)` (consigliata) oppure i legacy `radius=`/`collision_enabled=` — mutuamente esclusive (conflito → `TypeError`).
+2. **Schema JSON v2.0.0 invariato:** D10 approva `settings` flat (`radius` + `collision_enabled`); la mappatura Nucleo↔flat avviene nel layer di persistenza (`save_world` appiattisce, nuova funzione `world_from_dict` ricostruisce il `World` validato dai settings). Nessuna breaking change di schema.
+3. **API di configurazione atomica:** `aggiorna_configurazione(world, *, width=None, depth=None, raggio_nucleo=None, shells=None, collision_enabled=None, guides_visible=None)` restituisce un **nuovo** `World` validato; qualsiasi input non valido solleva eccezione senza effetti collaterali ("gli input non validi non vengono applicati", garantito dall'immutabilità frozen). La logica di blocco per la collisione col nucleo resta fuori scope (spetta a #21/#08): `Nucleo` espone solo entità, validazione e geometria di base.
+
+**Impatto:** 44 test nuovi (totale 124), coverage 100%; UI Flet (pannello configurazione + checkbox `guides_visible`, D8) rinviata alla creazione dell'app — da tracciare su issue #16.
+
 ---
 
 ## ⚠️ Da Definire
@@ -101,3 +109,4 @@ Le decisioni contrassegnate con ⚠️ devono essere risolte prima dell'implemen
 | 2.0 | 2026-12-28 | - | Issue #27: stack Flet (D3), modello 3D (D1), movimento per asse (D4), collisioni all'arrivo (D5), deviazione (D6), nucleo (D7), fasci (D9), schema D10; riferimenti issue corretti |
 | 2.1 | 2026-12-28 | - | Review PR #28: aggiunte voci esplicite D2/D8/D11; precisazione versione schema D10 = 2.0.0 (breaking change vs 1.1.0) |
 | 2.2 | 2026-12-28 | - | Issue #15 completata: rifacimento modello 3D (D1) + schema persistenza v2.0.0 (D10); registrate le 4 scelte implementative del rework |
+| 2.3 | 2026-12-28 | - | Issue #16 implementata: entità concreta `Nucleo` (D7), API atomica `aggiorna_configurazione`, ricostruzione `world_from_dict`; registrate le 3 scelte implementative della configurazione |
