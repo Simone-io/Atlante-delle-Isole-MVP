@@ -31,7 +31,7 @@ from src.world import (
     World,
     aggiorna_configurazione,
     determina_guscio,
-    isole_fuori_mondo,
+    gusci_fuori_mondo,
 )
 
 
@@ -54,6 +54,21 @@ class TestWorldCreation:
         # Collisione nucleo attiva di default (D7), cerchi guida visibili (D8)
         assert world.collision_enabled is True
         assert world.guides_visible is True
+
+    def test_world_default_quadrato(self):
+        # Default: width == depth → mondo quadrato in pianta (#16/#03).
+        # Rende più semplici proiezioni e verifica dei gusci; il rettangolo
+        # resta possibile passando esplicitamente width != depth.
+        world = World()
+        assert world.width == 1000.0
+        assert world.depth == 1000.0
+        assert world.width == world.depth
+
+    def test_world_default_ospita_i_gusci_di_default(self):
+        # Coerenza: con i default il guscio esterno (285) sta dentro il mondo
+        # quadrato (semi-assse 500 > 285), quindi nessun guscio è fuori.
+        world = World()
+        assert gusci_fuori_mondo(world) == []
 
     def test_world_valido_con_parametri_custom(self):
         world = World(
@@ -851,120 +866,91 @@ class TestAggiornaConfigurazione:
         assert nuovo.width == 1000.0 and nuovo.depth == 620.0
         assert nuovo.shells == [115.0, 205.0, 285.0]
 
-    def test_aggiorna_con_isole_tutte_valide(self):
-        # Mondo abbastanza grande: tutte le isole restano valide dopo l'update
+    def test_aggiorna_width_valido_applicato(self):
+        # Nessun controllo sulle posizioni delle isole: basta il guscio interno
         base = self._world_base()
-        isole = [
-            Isola(
-                nome="A", x=10.0, y=5.0, z=-3.0, lunghezza=2.0, altezza=1.0,
-                profondita=1.5, seed=1,
-            ),
-            Isola(
-                nome="B", x=-480.0, y=0.0, z=290.0, lunghezza=3.0, altezza=2.0,
-                profondita=2.0, seed=2,
-            ),
-        ]
-        nuovo = aggiorna_configurazione(base, width=1200.0, isole=isole)
+        nuovo = aggiorna_configurazione(base, width=1200.0)
         assert nuovo.width == 1200.0
 
-    def test_aggiorna_mondo_troppo_piccolo_solleva(self):
-        # Un mondo corretto ma troppo piccolo rende non valide le posizioni:
-        # l'update deve essere rifiutato (atomicità, product-spec #16)
-        base = self._world_base()  # width=1000 → x max ±500
-        isole = [
-            Isola(
-                nome="Lontana", x=480.0, y=0.0, z=0.0, lunghezza=2.0,
-                altezza=1.0, profondita=1.5, seed=1,
-            ),
-        ]
-        with pytest.raises(ValueError, match="Lontana"):
-            aggiorna_configurazione(base, width=800.0, isole=isole)  # x max ±400
+    def test_guscio_oltre_il_mondo_solleva(self):
+        # Un guscio che eccede il mondo rende non valido l'update: viene
+        # rifiutato (atomicità, product-spec #16). min(width/2, depth/2) = 310
+        base = self._world_base()
+        with pytest.raises(ValueError, match="Gusci"):
+            aggiorna_configurazione(base, width=400.0, depth=300.0)
 
-    def test_aggiorna_mondo_troppo_piccolo_non_applica(self):
+    def test_guscio_oltre_il_mondo_non_applica(self):
         # Input rifiutato → il mondo originale resta intatto
         base = self._world_base()
-        isole = [
-            Isola(
-                nome="Lontana", x=480.0, y=0.0, z=0.0, lunghezza=2.0,
-                altezza=1.0, profondita=1.5, seed=1,
-            ),
-        ]
         with pytest.raises(ValueError):
-            aggiorna_configurazione(base, width=800.0, isole=isole)
+            aggiorna_configurazione(base, width=400.0, depth=300.0)
         assert base.width == 1000.0
 
-    def test_aggiorna_senza_isole_non_controlla(self):
-        # isole=None (default): nessun controllo, compatibilità retroattiva
+    def test_guscio_sul_confine_incluso_valido(self):
+        # Confine inclusivo: guscio esattamente su min(width/2, depth/2) è valido
         base = self._world_base()
-        nuovo = aggiorna_configurazione(base, width=800.0)
-        assert nuovo.width == 800.0
+        nuovo = aggiorna_configurazione(base, width=600.0, depth=600.0, shells=[300.0])
+        assert nuovo.shells == [300.0]
 
 
 # ---------------------------------------------------------------------------
-# isole_fuori_mondo — verifica posizioni rispetto ai confini del mondo (#16)
+# gusci_fuori_mondo — verifica che i gusci stiano dentro il mondo (#16)
 # ---------------------------------------------------------------------------
 
 
-class TestIsoleFuoriMondo:
-    """Test su isole_fuori_mondo: isole fuori dai confini X/Z del mondo.
+class TestGusciFuoriMondo:
+    """Test su gusci_fuori_mondo: gusci concentrici fuori dal mondo.
 
     Convenzione (assunzione documentata in decisions.md): il mondo è centrato
     nell'origine, quindi i confini orizzontali sono |x| <= width/2 e
-    |z| <= depth/2. La verticale Y non ha limiti definiti nella spec (D4:
-    verticale bloccata) e non viene controllata.
+    |z| <= depth/2. Un guscio di raggio R (sfera centrata nell'origine) esce
+    dal mondo se R > min(width/2, depth/2). La verticale Y non ha limiti
+    definiti nella spec (D4: verticale bloccata) e non viene controllata.
+
+    Le isole non vengono controllate: devono stare all'interno dei gusci,
+    quindi un mondo con gusci validi contiene automaticamente le isole.
     """
 
     def _mondo(self):
-        return World(width=1000.0, depth=620.0)  # x ∈ [-500, 500], z ∈ [-310, 310]
+        return World(width=1000.0, depth=620.0)  # min(500, 310) = 310
 
-    def _isola(self, nome, x, y=0.0, z=0.0):
-        return Isola(
-            nome=nome, x=x, y=y, z=z, lunghezza=2.0, altezza=1.0,
-            profondita=1.5, seed=1,
-        )
+    def test_gusci_default_dentro_il_mondo(self):
+        # Default [115, 205, 285] con mondo 1000x620: tutti entro 310
+        assert gusci_fuori_mondo(self._mondo()) == []
 
-    def test_isola_al_centro_valida(self):
-        assert isole_fuori_mondo([self._isola("A", 0.0)], self._mondo()) == []
+    def test_guscio_sul_confine_incluso_valido(self):
+        # Confine inclusivo: R = min(width/2, depth/2) è ancora dentro il mondo
+        mondo = World(width=600.0, depth=600.0, shells=[300.0])
+        assert gusci_fuori_mondo(mondo) == []
 
-    def test_isola_sul_confine_incluso_valida(self):
-        # I confini sono inclusivi: x = width/2 è ancora dentro il mondo
-        mondo = self._mondo()
-        assert isole_fuori_mondo([self._isola("A", 500.0)], mondo) == []
-        assert isole_fuori_mondo([self._isola("B", -310.0, z=310.0)], mondo) == []
+    def test_guscio_oltre_x_non_valido(self):
+        # width=400 → min(200, 310) = 200; gusci 205 e 285 > 200 escono dal mondo
+        mondo = World(width=400.0, depth=620.0, shells=[115.0, 205.0, 285.0])
+        assert gusci_fuori_mondo(mondo) == [205.0, 285.0]
 
-    def test_isola_oltre_x_non_valida(self):
-        fuori = isole_fuori_mondo([self._isola("A", 501.0)], self._mondo())
-        assert fuori == ["A"]
+    def test_guscio_oltre_z_non_valido(self):
+        # depth=300 → min(500, 150) = 150; gusci 205 e 285 escono dal mondo
+        mondo = World(width=1000.0, depth=300.0, shells=[115.0, 205.0, 285.0])
+        assert gusci_fuori_mondo(mondo) == [205.0, 285.0]
 
-    def test_isola_oltre_z_non_valida(self):
-        fuori = isole_fuori_mondo([self._isola("B", 0.0, z=-311.0)], self._mondo())
-        assert fuori == ["B"]
+    def test_piu_gusci_ritorna_tutti_i_fuori_in_ordine(self):
+        # Determinismo: ordine crescente dei raggi (come la lista shells)
+        mondo = World(width=400.0, depth=300.0, shells=[100.0, 250.0, 400.0])
+        assert gusci_fuori_mondo(mondo) == [250.0, 400.0]
 
-    def test_verticale_y_non_controllata(self):
-        # Y non ha confini definiti nella spec: anche y enorme resta valida
-        assert isole_fuori_mondo([self._isola("A", 0.0, y=99999.0)], self._mondo()) == []
+    def test_verticale_y_non_rilevante(self):
+        # Y non ha confini definiti nella spec: il controllo è solo orizzontale
+        mondo = World(width=1000.0, depth=620.0)
+        assert gusci_fuori_mondo(mondo) == []
 
-    def test_piu_isole_ritorna_tutte_le_non_valide(self):
-        mondo = self._mondo()
-        isole = [
-            self._isola("Dentro", 10.0),
-            self._isola("FuoriX", 600.0),
-            self._isola("Dentro2", -499.0, z=300.0),
-            self._isola("FuoriZ", 0.0, z=-400.0),
-        ]
-        assert isole_fuori_mondo(isole, mondo) == ["FuoriX", "FuoriZ"]
+    def test_mondo_piccolo_tutti_i_gusci_fuori(self):
+        # width=10 → min(5, 310) = 5: nessun guscio default sta dentro
+        mondo = World(width=10.0, depth=620.0, shells=[115.0, 205.0, 285.0])
+        assert gusci_fuori_mondo(mondo) == [115.0, 205.0, 285.0]
 
-    def test_lista_vuota(self):
-        assert isole_fuori_mondo([], self._mondo()) == []
-
-    def test_ordine_della_lista_preservato(self):
-        # Determinismo: l'ordine dei nomi restituiti rispecchia quello di creazione
-        mondo = self._mondo()
-        isole = [
-            self._isola("Seconda", 600.0),
-            self._isola("Prima", 700.0),
-        ]
-        assert isole_fuori_mondo(isole, mondo) == ["Seconda", "Prima"]
+    def test_nessun_guscio_restituisce_lista_vuota(self):
+        mondo = World(width=1000.0, depth=620.0, shells=[50.0])
+        assert gusci_fuori_mondo(mondo) == []
 
 
 # ---------------------------------------------------------------------------

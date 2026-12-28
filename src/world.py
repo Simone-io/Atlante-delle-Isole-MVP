@@ -12,7 +12,8 @@ Vincoli principali:
 - Isole con posizione XYZ e dimensioni L/H/D positive
 - Spostamento base per asse ± variazione massima opzionale (D4)
 - Seed intero POSITIVO obbligatorio per isola per il determinismo (#06)
-- Configurazione atomica: ``aggiorna_configurazione`` applica solo input validi
+- Configurazione atomica: ``aggiorna_configurazione`` applica solo input validi;
+  un mondo troppo piccolo per ospitare i gusci viene rifiutato (#16/#03)
 """
 
 from __future__ import annotations
@@ -33,6 +34,14 @@ def _is_number(value: object) -> bool:
     if not isinstance(value, (int, float)):
         return False
     return math.isfinite(value)
+
+
+# Dimensioni di default del mondo: width == depth, quindi il mondo predefinito
+# è un quadrato (in pianta). Rende più semplici proiezioni e verifica dei
+# gusci; resta comunque possibile creare mondi a rettangolo/parallelepipedo
+# passando esplicitamente width != depth (#16/#03).
+DEFAULT_WIDTH = 1000.0
+DEFAULT_DEPTH = 1000.0
 
 
 @dataclass(frozen=True)
@@ -104,8 +113,12 @@ class World:
     """Rappresenta il mondo tridimensionale con nucleo e gusci concentrici.
 
     Attributi:
-        width: Dimensione orizzontale X del mondo (numero reale > 0).
-        depth: Dimensione orizzontale Z del mondo (numero reale > 0).
+        width: Dimensione orizzontale X del mondo (numero reale > 0); default
+            ``DEFAULT_WIDTH`` (1000.0), uguale a ``depth`` per un mondo
+            quadrato in pianta di default (#16/#03).
+        depth: Dimensione orizzontale Z del mondo (numero reale > 0); default
+            ``DEFAULT_DEPTH`` (1000.0). Passando ``width != depth`` esplicito
+            si ottiene comunque un mondo a rettangolo/parallelepipedo.
         shells: Raggi dei gusci concentrici, ordinati in modo crescente e
             strettamente positivi (default [115.0, 205.0, 285.0]).
         guides_visible: Visibilità dei cerchi guida nelle proiezioni
@@ -123,16 +136,16 @@ class World:
     legacy piatti ``radius=...`` / ``collision_enabled=...``.
     """
 
-    width: float
-    depth: float
+    width: float = DEFAULT_WIDTH
+    depth: float = DEFAULT_DEPTH
     shells: list[float] = field(default_factory=lambda: [115.0, 205.0, 285.0])
     guides_visible: bool = True
     nucleo: Nucleo = field(default_factory=Nucleo)
 
     def __init__(
         self,
-        width: float,
-        depth: float,
+        width: float = DEFAULT_WIDTH,
+        depth: float = DEFAULT_DEPTH,
         shells: list[float] | None = None,
         guides_visible: bool = True,
         *,
@@ -147,8 +160,10 @@ class World:
         applicati", product-spec #16/#03).
 
         Args:
-            width: Dimensione orizzontale X (> 0).
-            depth: Dimensione orizzontale Z (> 0).
+            width: Dimensione orizzontale X (> 0); default ``DEFAULT_WIDTH``
+                (1000.0), uguale a depth per un mondo quadrato di default.
+            depth: Dimensione orizzontale Z (> 0); default ``DEFAULT_DEPTH``
+                (1000.0). width != depth è ammesso (rettangolo/parallelepipedo).
             shells: Raggi dei gusci concentrici (default [115, 205, 285]).
             guides_visible: Visibilità cerchi guida (default True, D8).
             nucleo: Entità Nucleo esplicita; in conflitto con i campi legacy.
@@ -223,33 +238,32 @@ class World:
         return self.nucleo.collision_enabled
 
 
-def isole_fuori_mondo(isole: list[Isola], world: World) -> list[str]:
-    """Restituisce i nomi delle isole fuori dai confini orizzontali del mondo.
+def gusci_fuori_mondo(world: World) -> list[float]:
+    """Restituisce i raggi dei gusci concentrici che escono dal mondo.
 
-    Un mondo corretto ma troppo piccolo può rendere non valide le posizioni di
-    isole esistenti (es. rimpicciolendo ``width``): questa funzione permette di
-    verificarlo prima di applicare una nuova configurazione (#16/#03).
+    Un mondo corretto ma troppo piccolo può rendere non validi i gusci
+    esistenti (es. rimpicciolendo ``width``/``depth``): questa funzione
+    permette di verificarlo prima di applicare una nuova configurazione
+    (#16/#03). Le isole **non** vengono controllate: devono stare all'interno
+    dei gusci, quindi un mondo con gusci validi contiene automaticamente le
+    isole.
 
-    Convenzione geometrica: il mondo è centrato nell'origine (il nucleo è fisso
-    al centro, D7), quindi i confini orizzontali sono ``|x| <= width/2`` e
-    ``|z| <= depth/2``, **inclusivi**. La verticale Y non ha limiti definiti
-    nella spec (D4: verticale bloccata) e non viene controllata.
+    Convenzione geometrica (assunzione documentata in decisions.md): il mondo è
+    centrato nell'origine (il nucleo è fisso al centro, D7), quindi i confini
+    orizzontali sono ``|x| <= width/2`` e ``|z| <= depth/2``, **inclusivi**. Un
+    guscio di raggio R (sfera centrata nell'origine) esce dal mondo se eccede
+    il semi-assse più piccolo: ``R > min(width/2, depth/2)``. La verticale Y non
+    ha limiti definiti nella spec (D4: verticale bloccata) e non viene controllata.
 
     Args:
-        isole: Lista di isole da verificare (anche vuota).
         world: Mondo di riferimento con width/depth aggiornati.
 
     Returns:
-        Lista dei nomi delle isole fuori confine, nell'ordine della lista di
-        partenza (determinismo: stesso ordine → stesso risultato).
+        Lista dei raggi dei gusci fuori confine, in ordine crescente (come la
+        lista ``shells``); vuota se tutti i gusci stanno dentro il mondo.
     """
-    limite_x = world.width / 2.0
-    limite_z = world.depth / 2.0
-    fuori: list[str] = []
-    for isola in isole:
-        if abs(isola.x) > limite_x or abs(isola.z) > limite_z:
-            fuori.append(isola.nome)
-    return fuori
+    limite = min(world.width / 2.0, world.depth / 2.0)
+    return [raggio for raggio in world.shells if raggio > limite]
 
 
 def aggiorna_configurazione(
@@ -261,7 +275,6 @@ def aggiorna_configurazione(
     shells: list[float] | None = None,
     collision_enabled: bool | None = None,
     guides_visible: bool | None = None,
-    isole: list[Isola] | None = None,
 ) -> World:
     """Aggiorna la configurazione del mondo in modo atomico (#16/#03).
 
@@ -272,11 +285,11 @@ def aggiorna_configurazione(
     originale (immutabile, frozen) resta invariato — "gli input non validi
     non vengono applicati" (product-spec #16).
 
-    Se viene passata la lista ``isole``, ogni posizione viene verificata
-    rispetto ai **nuovi** confini del mondo tramite :func:`isole_fuori_mondo`:
-    un mondo corretto ma troppo piccolo può rendere non valide isole
-    esistenti, e in quel caso l'aggiornamento viene rifiutato (stessa
-    atomicità: nessuna configurazione parziale).
+    Se la nuova configurazione rende qualche guscio fuori dal mondo (vedi
+    :func:`gusci_fuori_mondo`), l'aggiornamento viene **rifiutato**: un mondo
+    corretto ma troppo piccolo non può ospitare i gusci esistenti, e in quel
+    caso nessuna configurazione parziale viene applicata. Le isole non vengono
+    controllate perché devono stare all'interno dei gusci.
 
     Args:
         world: Mondo corrente da aggiornare (non viene modificato).
@@ -288,9 +301,6 @@ def aggiorna_configurazione(
         collision_enabled: Nuovo stato della collisione con il nucleo (D7).
         guides_visible: Nuova visibilità dei cerchi guida (D8); non influenza
             la simulazione.
-        isole: Isole correnti del mondo, se presenti; le loro posizioni vengono
-            verificate rispetto ai nuovi confini X/Z (default None: nessun
-            controllo, compatibilità retroattiva).
 
     Returns:
         Un nuovo ``World`` con la configurazione aggiornata e validata.
@@ -298,8 +308,8 @@ def aggiorna_configurazione(
     Raises:
         TypeError: Se un valore non è del tipo atteso.
         ValueError: Se un valore viola i vincoli di dominio (es. width <= 0,
-            gusci non ordinati in modo crescente) oppure se isole esistenti
-            risulterebbero fuori dal mondo con la nuova configurazione.
+            gusci non ordinati in modo crescente) oppure se qualche guscio
+            risulterebbe fuori dal mondo con la nuova configurazione.
     """
     nuovo_raggio = world.nucleo.raggio if raggio_nucleo is None else raggio_nucleo
     nuova_collisione = (
@@ -317,16 +327,15 @@ def aggiorna_configurazione(
         nucleo=Nucleo(raggio=nuovo_raggio, collision_enabled=nuova_collisione),
     )
 
-    # Un mondo corretto ma troppo piccolo può rendere non valide le posizioni di
-    # isole esistenti: la verifica usa i nuovi confini X/Z (#16/#03). L'atomicità
-    # è garantita: il world originale non viene toccato in nessun caso.
-    if isole is not None:
-        fuori = isole_fuori_mondo(isole, nuovo)
-        if fuori:
-            raise ValueError(
-                "Isole fuori dal mondo con la nuova configurazione: "
-                + ", ".join(fuori)
-            )
+    # Un mondo corretto ma troppo piccolo può rendere non validi i gusci
+    # esistenti: la verifica usa i nuovi confini X/Z (#16/#03). L'atomicità è
+    # garantita: il world originale non viene toccato in nessun caso.
+    fuori = gusci_fuori_mondo(nuovo)
+    if fuori:
+        raggi = ", ".join(str(raggio) for raggio in fuori)
+        raise ValueError(
+            "Gusci fuori dal mondo con la nuova configurazione: " + raggi
+        )
 
     return nuovo
 
