@@ -25,7 +25,14 @@ from src.persistence.world import (
     save_world,
     world_from_dict,
 )
-from src.world import Isola, Nucleo, World, aggiorna_configurazione, determina_guscio
+from src.world import (
+    Isola,
+    Nucleo,
+    World,
+    aggiorna_configurazione,
+    determina_guscio,
+    isole_fuori_mondo,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -843,6 +850,121 @@ class TestAggiornaConfigurazione:
         nuovo = aggiorna_configurazione(base, guides_visible=False)
         assert nuovo.width == 1000.0 and nuovo.depth == 620.0
         assert nuovo.shells == [115.0, 205.0, 285.0]
+
+    def test_aggiorna_con_isole_tutte_valide(self):
+        # Mondo abbastanza grande: tutte le isole restano valide dopo l'update
+        base = self._world_base()
+        isole = [
+            Isola(
+                nome="A", x=10.0, y=5.0, z=-3.0, lunghezza=2.0, altezza=1.0,
+                profondita=1.5, seed=1,
+            ),
+            Isola(
+                nome="B", x=-480.0, y=0.0, z=290.0, lunghezza=3.0, altezza=2.0,
+                profondita=2.0, seed=2,
+            ),
+        ]
+        nuovo = aggiorna_configurazione(base, width=1200.0, isole=isole)
+        assert nuovo.width == 1200.0
+
+    def test_aggiorna_mondo_troppo_piccolo_solleva(self):
+        # Un mondo corretto ma troppo piccolo rende non valide le posizioni:
+        # l'update deve essere rifiutato (atomicità, product-spec #16)
+        base = self._world_base()  # width=1000 → x max ±500
+        isole = [
+            Isola(
+                nome="Lontana", x=480.0, y=0.0, z=0.0, lunghezza=2.0,
+                altezza=1.0, profondita=1.5, seed=1,
+            ),
+        ]
+        with pytest.raises(ValueError, match="Lontana"):
+            aggiorna_configurazione(base, width=800.0, isole=isole)  # x max ±400
+
+    def test_aggiorna_mondo_troppo_piccolo_non_applica(self):
+        # Input rifiutato → il mondo originale resta intatto
+        base = self._world_base()
+        isole = [
+            Isola(
+                nome="Lontana", x=480.0, y=0.0, z=0.0, lunghezza=2.0,
+                altezza=1.0, profondita=1.5, seed=1,
+            ),
+        ]
+        with pytest.raises(ValueError):
+            aggiorna_configurazione(base, width=800.0, isole=isole)
+        assert base.width == 1000.0
+
+    def test_aggiorna_senza_isole_non_controlla(self):
+        # isole=None (default): nessun controllo, compatibilità retroattiva
+        base = self._world_base()
+        nuovo = aggiorna_configurazione(base, width=800.0)
+        assert nuovo.width == 800.0
+
+
+# ---------------------------------------------------------------------------
+# isole_fuori_mondo — verifica posizioni rispetto ai confini del mondo (#16)
+# ---------------------------------------------------------------------------
+
+
+class TestIsoleFuoriMondo:
+    """Test su isole_fuori_mondo: isole fuori dai confini X/Z del mondo.
+
+    Convenzione (assunzione documentata in decisions.md): il mondo è centrato
+    nell'origine, quindi i confini orizzontali sono |x| <= width/2 e
+    |z| <= depth/2. La verticale Y non ha limiti definiti nella spec (D4:
+    verticale bloccata) e non viene controllata.
+    """
+
+    def _mondo(self):
+        return World(width=1000.0, depth=620.0)  # x ∈ [-500, 500], z ∈ [-310, 310]
+
+    def _isola(self, nome, x, y=0.0, z=0.0):
+        return Isola(
+            nome=nome, x=x, y=y, z=z, lunghezza=2.0, altezza=1.0,
+            profondita=1.5, seed=1,
+        )
+
+    def test_isola_al_centro_valida(self):
+        assert isole_fuori_mondo([self._isola("A", 0.0)], self._mondo()) == []
+
+    def test_isola_sul_confine_incluso_valida(self):
+        # I confini sono inclusivi: x = width/2 è ancora dentro il mondo
+        mondo = self._mondo()
+        assert isole_fuori_mondo([self._isola("A", 500.0)], mondo) == []
+        assert isole_fuori_mondo([self._isola("B", -310.0, z=310.0)], mondo) == []
+
+    def test_isola_oltre_x_non_valida(self):
+        fuori = isole_fuori_mondo([self._isola("A", 501.0)], self._mondo())
+        assert fuori == ["A"]
+
+    def test_isola_oltre_z_non_valida(self):
+        fuori = isole_fuori_mondo([self._isola("B", 0.0, z=-311.0)], self._mondo())
+        assert fuori == ["B"]
+
+    def test_verticale_y_non_controllata(self):
+        # Y non ha confini definiti nella spec: anche y enorme resta valida
+        assert isole_fuori_mondo([self._isola("A", 0.0, y=99999.0)], self._mondo()) == []
+
+    def test_piu_isole_ritorna_tutte_le_non_valide(self):
+        mondo = self._mondo()
+        isole = [
+            self._isola("Dentro", 10.0),
+            self._isola("FuoriX", 600.0),
+            self._isola("Dentro2", -499.0, z=300.0),
+            self._isola("FuoriZ", 0.0, z=-400.0),
+        ]
+        assert isole_fuori_mondo(isole, mondo) == ["FuoriX", "FuoriZ"]
+
+    def test_lista_vuota(self):
+        assert isole_fuori_mondo([], self._mondo()) == []
+
+    def test_ordine_della_lista_preservato(self):
+        # Determinismo: l'ordine dei nomi restituiti rispecchia quello di creazione
+        mondo = self._mondo()
+        isole = [
+            self._isola("Seconda", 600.0),
+            self._isola("Prima", 700.0),
+        ]
+        assert isole_fuori_mondo(isole, mondo) == ["Seconda", "Prima"]
 
 
 # ---------------------------------------------------------------------------

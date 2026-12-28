@@ -223,6 +223,35 @@ class World:
         return self.nucleo.collision_enabled
 
 
+def isole_fuori_mondo(isole: list[Isola], world: World) -> list[str]:
+    """Restituisce i nomi delle isole fuori dai confini orizzontali del mondo.
+
+    Un mondo corretto ma troppo piccolo può rendere non valide le posizioni di
+    isole esistenti (es. rimpicciolendo ``width``): questa funzione permette di
+    verificarlo prima di applicare una nuova configurazione (#16/#03).
+
+    Convenzione geometrica: il mondo è centrato nell'origine (il nucleo è fisso
+    al centro, D7), quindi i confini orizzontali sono ``|x| <= width/2`` e
+    ``|z| <= depth/2``, **inclusivi**. La verticale Y non ha limiti definiti
+    nella spec (D4: verticale bloccata) e non viene controllata.
+
+    Args:
+        isole: Lista di isole da verificare (anche vuota).
+        world: Mondo di riferimento con width/depth aggiornati.
+
+    Returns:
+        Lista dei nomi delle isole fuori confine, nell'ordine della lista di
+        partenza (determinismo: stesso ordine → stesso risultato).
+    """
+    limite_x = world.width / 2.0
+    limite_z = world.depth / 2.0
+    fuori: list[str] = []
+    for isola in isole:
+        if abs(isola.x) > limite_x or abs(isola.z) > limite_z:
+            fuori.append(isola.nome)
+    return fuori
+
+
 def aggiorna_configurazione(
     world: World,
     *,
@@ -232,6 +261,7 @@ def aggiorna_configurazione(
     shells: list[float] | None = None,
     collision_enabled: bool | None = None,
     guides_visible: bool | None = None,
+    isole: list[Isola] | None = None,
 ) -> World:
     """Aggiorna la configurazione del mondo in modo atomico (#16/#03).
 
@@ -241,6 +271,12 @@ def aggiorna_configurazione(
     qualsiasi input è non valido solleva TypeError/ValueError e il mondo
     originale (immutabile, frozen) resta invariato — "gli input non validi
     non vengono applicati" (product-spec #16).
+
+    Se viene passata la lista ``isole``, ogni posizione viene verificata
+    rispetto ai **nuovi** confini del mondo tramite :func:`isole_fuori_mondo`:
+    un mondo corretto ma troppo piccolo può rendere non valide isole
+    esistenti, e in quel caso l'aggiornamento viene rifiutato (stessa
+    atomicità: nessuna configurazione parziale).
 
     Args:
         world: Mondo corrente da aggiornare (non viene modificato).
@@ -252,6 +288,9 @@ def aggiorna_configurazione(
         collision_enabled: Nuovo stato della collisione con il nucleo (D7).
         guides_visible: Nuova visibilità dei cerchi guida (D8); non influenza
             la simulazione.
+        isole: Isole correnti del mondo, se presenti; le loro posizioni vengono
+            verificate rispetto ai nuovi confini X/Z (default None: nessun
+            controllo, compatibilità retroattiva).
 
     Returns:
         Un nuovo ``World`` con la configurazione aggiornata e validata.
@@ -259,7 +298,8 @@ def aggiorna_configurazione(
     Raises:
         TypeError: Se un valore non è del tipo atteso.
         ValueError: Se un valore viola i vincoli di dominio (es. width <= 0,
-            gusci non ordinati in modo crescente).
+            gusci non ordinati in modo crescente) oppure se isole esistenti
+            risulterebbero fuori dal mondo con la nuova configurazione.
     """
     nuovo_raggio = world.nucleo.raggio if raggio_nucleo is None else raggio_nucleo
     nuova_collisione = (
@@ -267,7 +307,7 @@ def aggiorna_configurazione(
         if collision_enabled is None
         else collision_enabled
     )
-    return World(
+    nuovo = World(
         width=world.width if width is None else width,
         depth=world.depth if depth is None else depth,
         shells=list(world.shells) if shells is None else list(shells),
@@ -276,6 +316,19 @@ def aggiorna_configurazione(
         ),
         nucleo=Nucleo(raggio=nuovo_raggio, collision_enabled=nuova_collisione),
     )
+
+    # Un mondo corretto ma troppo piccolo può rendere non valide le posizioni di
+    # isole esistenti: la verifica usa i nuovi confini X/Z (#16/#03). L'atomicità
+    # è garantita: il world originale non viene toccato in nessun caso.
+    if isole is not None:
+        fuori = isole_fuori_mondo(isole, nuovo)
+        if fuori:
+            raise ValueError(
+                "Isole fuori dal mondo con la nuova configurazione: "
+                + ", ".join(fuori)
+            )
+
+    return nuovo
 
 
 @dataclass(frozen=True)

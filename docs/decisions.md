@@ -77,6 +77,15 @@ Questo documento registra le decisioni architetturali prese durante lo sviluppo 
 
 **Impatto:** 44 test nuovi (totale 124), coverage 100%; UI Flet (pannello configurazione + checkbox `guides_visible`, D8) rinviata alla creazione dell'app — da tracciare su issue #16.
 
+### Verifica posizioni isole e convenzione coordinate (issue #16, follow-up review)
+**Decisione:** Due regole aggiuntive emerse dalla review della PR #30:
+1. **Convenzione geometrica assunta:** il mondo è centrato nell'origine (coerente con D7: nucleo fisso al centro e gusci radiali dall'origine in `determina_guscio`), quindi i confini orizzontali sono `|x| <= width/2` e `|z| <= depth/2`, **inclusivi**. La verticale Y non ha limiti definiti nella spec (D4: verticale bloccata) e non viene controllata.
+2. **Controlli su isole in configurazione:** un mondo corretto ma troppo piccolo può rendere non valide le posizioni di isole esistenti. Nuova funzione `isole_fuori_mondo(isole, world)` che restituisce i nomi fuori confine (ordine preservato, deterministico); `aggiorna_configurazione` accetta il parametro opzionale `isole` e rifiuta l'aggiornamento (stessa atomicità) se qualche isola risulterebbe fuori dal nuovo mondo.
+
+**Regola futura — nucleo come primo elemento:** se il nucleo verrà rappresentato come elemento di una lista (entità, persistenza a lista), occuperà la **prima posizione** sia in ordine di creazione sia in posizione, per precedenza su tutte le altre entità. Attualmente non serve: lo schema D10 ha `settings` flat + `islands` separato.
+
+**Impatto:** 12 test nuovi (totale 136), coverage 100%.
+
 ---
 
 ## ⚠️ Da Definire
@@ -110,3 +119,4 @@ Le decisioni contrassegnate con ⚠️ devono essere risolte prima dell'implemen
 | 2.1 | 2026-12-28 | - | Review PR #28: aggiunte voci esplicite D2/D8/D11; precisazione versione schema D10 = 2.0.0 (breaking change vs 1.1.0) |
 | 2.2 | 2026-12-28 | - | Issue #15 completata: rifacimento modello 3D (D1) + schema persistenza v2.0.0 (D10); registrate le 4 scelte implementative del rework |
 | 2.3 | 2026-12-28 | - | Issue #16 implementata: entità concreta `Nucleo` (D7), API atomica `aggiorna_configurazione`, ricostruzione `world_from_dict`; registrate le 3 scelte implementative della configurazione |
+| 2.4 | 2026-12-28 | - | Issue #16 follow-up review: convenzione coordinate (mondo centrato nell'origine, confini X/Z inclusivi), controlli su isole in `aggiorna_configurazione` (`isole_fuori_mondo`), regola futura nucleo-primo-elemento; nota collisioni nucleo lasciata su issue #21 |
