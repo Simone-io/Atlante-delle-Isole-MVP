@@ -1,10 +1,12 @@
 # Issues - Atlante delle Isole (MVP)
 
+> **⚠️ Issue ombrello [#27](https://github.com/Simone-io/Atlante-delle-Isole-MVP/issues/27)** — Allineamento requisiti design doc (07/12) vs second brain (13/12). Le decisioni D1–D11 e i commenti alle issue contengono correzioni ai requisiti: **leggere sempre anche i commenti**, non solo il body.
+
 ## Issue Tracker
 
 | GitHub | Locale | ID | Titolo | Stato | Priorità | Note |
 |--------|--------|----|--------|-------|----------|------|
-| #15 | #02 | Modello del mondo e delle isole | ✅ DONE | Alta | Fondamentale - base per tutto il resto |
+| #15 | #02 | Modello del mondo e delle isole | 🔄 RIAPERTA | Alta | Fondamentale - modello 2D errato, va rifatto in 3D (issue #27, D1) |
 | #16 | #03 | Configurazione del mondo e del nucleo | ❌ TODO | Alta | Dipende da #02 |
 | #17 | #04 | Creazione e modifica delle isole | ❌ TODO | Alta | UI: inserimento e modifica isole |
 | #18 | #05 | Proiezioni sincronizzate della mappa | ⚠️ DA DEFINIRE | Alta | Rendering: viste frontale e dall'alto |
@@ -14,14 +16,14 @@
 | #22 | #09 | Fasci grafici attorno alle sagome | ⚠️ DA DEFINIRE | Bassa | Feature grafica opzionale MVP |
 | #23 | #10 | Storico e linea del tempo in sola lettura | ❌ TODO | Alta | Dipende da #04, #07, #08, #09 |
 | #24 | #11 | Salvataggio, apertura e scambio del mondo | ❌ TODO | Alta | Necessario per salvataggio stato |
-| - | #12 | Verifica dei flussi MVP su Windows | ✅ IN PROGRESS | Bassa | Coverage target >80% (da implementare) |
+| #25 | #12 | Verifica dei flussi MVP su Windows | ✅ IN PROGRESS | Bassa | Coverage target >80% (da implementare) |
 
 ---
 
 ## Dettagli Issue
 
-### #15/#02 - Modello del mondo e delle isole (**DONE**)
-**Stato:** DONE | **Priorità:** Alta
+### #15/#02 - Modello del mondo e delle isole (**RIAPERTA**)
+**Stato:** RIAPERTA | **Priorità:** Alta
 
 Definire lo stato del mondo e i dati delle isole.
 
@@ -29,16 +31,11 @@ Definire lo stato del mondo e i dati delle isole.
 
 **Dipendenze:** Nessuna.
 
-**Implementazione:** `src/world.py` (dataclass frozen `World` e `Isola` con validazione in `__post_init__`, più helper `determina_guscio`), `src/persistence/world.py` (`save_world`/`load_world` con schema versionato 1.1.0), `tests/test_world.py` (70 test, coverage 100%). Il modello rappresenta: coordinate, dimensioni (radius_outer/raggio), gusci concentrici ordinati, seed intero positivo (mondo e isola), variazioni per lo spostamento (velocità ≥ 0, direzione in gradi), guscio assegnato (indice ≥ 0 o None, derivabile dalla posizione con `determina_guscio`) e ordine di creazione sequenziale. La logica di movimento arriva con #19/#06, i flussi di assegnazione master con #17/#04.
+**Implementazione:** `src/world.py` (dataclass frozen `World` e `Isola` con validazione in `__post_init__`, più helper `determina_guscio`), `src/persistence/world.py` (`save_world`/`load_world` con schema versionato 1.1.0), `tests/test_world.py` (77 test, coverage 100%).
+
+**⚠️ Nota issue #27 (D1):** la issue è stata riaperta — il modello attuale è 2D circolare (`radius_outer` + gusci `[x,y]`) ma il design doc richiede un mondo **3D** (width/depth, isole con posizione XYZ e dimensioni L/H/D). L'implementazione va rifatta; vedi [issue #27](https://github.com/Simone-io/Atlante-delle-Isole-MVP/issues/27) (decisione D1 e commenti).
 
 ### #16/#03 - Configurazione del mondo e del nucleo (**GitHub #16**)
-**Stato:** TODO | **Priorità:** Alta
-
-Rendere configurabili la mappa, il nucleo e i tre gusci.
-
-**Accettazione:** Il master modifica dimensioni orizzontali, raggio e limiti; la collisione del nucleo è attiva di default e disattivabile.
-
-**Dipendenze:** #15/#02.
 **Stato:** TODO | **Priorità:** Alta
 
 Rendere configurabili la mappa, il nucleo e i tre gusci.
@@ -119,7 +116,7 @@ Usare un file locale per mondo, valido anche per importazione ed esportazione.
 
 **Dipendenze:** #20/#07, #22/#09, #23/#10.
 
-### #26/#12 - Verifica dei flussi MVP su Windows (**GitHub #26**)
+### #25/#12 - Verifica dei flussi MVP su Windows (**GitHub #25**)
 **Stato:** IN PROGRESS | **Priorità:** Bassa
 
 Validare i casi d'uso end-to-end sul sistema target.
@@ -154,9 +151,8 @@ pytest tests/
 coverage run -m pytest tests/
 coverage report
 
-# Lancia il gioco (quando UI/Rendering pronti)
-python src/game/main.py
+# Lancia il gioco (quando UI Flet pronta)
+python -m src.main
 
-# Salva stato mondo in JSON
-python src/persistence/save_world.py --world <id> --output data/world.json
+# Salva/carica stato mondo in JSON (API: save_world/load_world in src/persistence/world.py)
 ```

@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# create-issues.sh — Mostra offline o crea le 10 issue del MVP (GitHub #15-#26).
+# create-issues.sh — Mostra offline o crea le 11 issue del MVP (GitHub #15-#25).
+# Gli ID GitHub reali sono allineati ai titoli delle issue esistenti (issue #27, D11);
+# il campo "ID interno" nel body tiene la numerazione del design doc 07/12 (01-11).
 
 set -euo pipefail
 
@@ -79,24 +81,24 @@ verify_repository_access() {
 }
 
 issue() {
-    local id=$1 title=$2 description=$3 criteria=$4 dependencies=$5
+    local gh_id=$1 internal_id=$2 title=$3 description=$4 criteria=$5 dependencies=$6
     local body
-  
-    printf -v body '# %s\n\nID interno: %s\n\n## Descrizione\n%s\n\n## Criteri di accettazione\n%s\n\n## Dipendenze\n%s\n' \
-        "$title" "$id" "$description" "$criteria" "$dependencies"
-  
+
+    printf -v body '# %s\n\nGitHub: #%s | ID interno design doc: %s\n\n## Descrizione\n%s\n\n## Criteri di accettazione\n%s\n\n## Dipendenze\n%s\n' \
+        "$title" "$gh_id" "$internal_id" "$description" "$criteria" "$dependencies"
+
     if [[ "$mode" == preview ]]; then
-        printf '\n========== %s ==========\n\n%s' "$id" "$body"
+        printf '\n========== #%s (interno %s) ==========\n\n%s' "$gh_id" "$internal_id" "$body"
         return
     fi
-  
+
     if ! printf '%s' "$body" > "$body_file"; then
         printf 'Errore: scrittura del body non riuscita per «%s». Elaborazione interrotta.\n' "$title" >&2
         report_partial
         exit 1
     fi
-  
-    printf '\nCreazione %s: %s\n' "$id" "$title"
+
+    printf '\nCreazione #%s (interno %s): %s\n' "$gh_id" "$internal_id" "$title"
     if ! gh issue create --repo "$repository" --title "$title" --body-file "$body_file"; then
         printf 'Errore: creazione non confermata per «%s». Elaborazione interrotta al primo errore.\n' "$title" >&2
         report_partial
@@ -143,74 +145,63 @@ else
     printf '\nModalità: anteprima offline. Nessuna issue verrà creata.\n'
 fi
 
-# Issue #15 - Creare la memoria di progetto per OpenCode (COMPLETATA - ignorare)
-printf '[IGNORATO] Issue #15 "Creare la memoria di progetto per OpenCode" già completata.\n\n'
+# Le 11 issue del MVP, allineate ai numeri GitHub reali (#15-#25) via matching dei titoli.
+# "ID interno" = numerazione del design doc 07/12 (design N <-> locale #(N+1), issue #27 D11).
 
-# Issue #16 - Modello del mondo e delle isole
-issue '#16' 'Modello del mondo e delle isole' \
+issue '15' '01' 'Modello del mondo e delle isole' \
     'Definire lo stato del mondo e i dati delle isole.' \
     'Il modello rappresenta coordinate, dimensioni, spostamenti, variazioni, seed, guscio e ordine di creazione.' \
     ''
 
-# Issue #17 - Configurazione del mondo e del nucleo
-issue '#17' 'Configurazione del mondo e del nucleo' \
+issue '16' '02' 'Configurazione del mondo e del nucleo' \
     'Rendere configurabili la mappa, il nucleo e i tre gusci.' \
     'Il master modifica dimensioni orizzontali, raggio e limiti; la collisione del nucleo è attiva di default e disattivabile.' \
-    '#15, #16.'
+    '#15.'
 
-# Issue #18 - Creazione e modifica delle isole
-issue '#18' 'Creazione e modifica delle isole' \
+issue '17' '03' 'Creazione e modifica delle isole' \
     'Implementare i flussi di inserimento e modifica.' \
     'Il master imposta nome, posizione, dimensioni, spostamento, variazioni, seed e guscio; gli input non validi non vengono applicati.' \
+    '#15, #16.'
+
+issue '18' '04' 'Proiezioni sincronizzate della mappa' \
+    "Mostrare lo stesso stato nelle viste frontale e dall'alto." \
+    "Le due viste mostrano sagome dimensionate e nominate, nucleo centrato e cerchi guida attivabili." \
     '#15, #16, #17.'
 
-# Issue #19 - Proiezioni sincronizzate della mappa (DA DEFINIRE)
-issue '#19' 'Proiezioni sincronizzate della mappa' \
-    'Mostrare lo stesso stato nelle viste frontale e dall\'alto.' \
-    "Le due viste mostrano sagome dimensionate e nominate, nucleo centrato e cerchi guida attivabili." \
-    '#15, #16, #18.'
-
-# Issue #20 - Avanzamento del turno e casualità con seed
-issue '#20' 'Avanzamento del turno e casualità con seed' \
+issue '19' '05' 'Avanzamento del turno e casualità con seed' \
     'Calcolare lo spostamento per asse a ogni avanzamento manuale.' \
     'Un clic vale un turno; variazioni e seed sono per isola; lo stesso stato iniziale produce la stessa sequenza.' \
     '#15, #16.'
 
-# Issue #21 - Vincoli dei gusci e passaggio ai bordi
-issue '#21' 'Vincoli dei gusci e passaggio ai bordi' \
+issue '20' '06' 'Vincoli dei gusci e passaggio ai bordi' \
     'Vincolare il centro al guscio e applicare il passaggio orizzontale.' \
     "L'isola prova a scorrere sul confine o resta ferma; riappare dal lato opposto solo se l'arrivo è valido." \
-    '#16, #19, #20.'
+    '#16, #18, #19.'
 
-# Issue #22 - Collisioni e deviazione delle isole (DA DEFINIRE)
-issue '#22' 'Collisioni e deviazione delle isole' \
+issue '21' '07' 'Collisioni e deviazione delle isole' \
     'Impedire sovrapposizioni e risolvere le deviazioni.' \
     "La minore cerca il punto libero più vicino e mantiene il lato; a pari volume precede la prima creata; il nucleo blocca solo se attivo." \
-    '#17, #20, #21.'
+    '#16, #19, #20.'
 
-# Issue #23 - Fasci grafici attorno alle sagome (DA DEFINIRE)
-issue '#23' 'Fasci grafici attorno alle sagome' \
+issue '22' '08' 'Fasci grafici attorno alle sagome' \
     'Tracciare un fascio dal nucleo a ogni isola in ciascuna vista.' \
     "Se il tratto diretto è ostruito e un percorso esiste, il fascio aggira le altre sagome con il percorso più breve; non influenza il movimento." \
-    '#18, #22.'
+    '#17, #21.'
 
-# Issue #24 - Storico e linea del tempo in sola lettura
-issue '#24' 'Storico e linea del tempo in sola lettura' \
+issue '23' '09' 'Storico e linea del tempo in sola lettura' \
     'Registrare e consultare gli stati dei turni.' \
     "Coordinate, dimensioni e isole presenti sono visibili per turno in entrambe le viste; solo il presente consente modifica e avanzamento." \
-    '#18, #21, #22, #23.'
+    '#17, #20, #21, #22.'
 
-# Issue #25 - Salvataggio, apertura e scambio del mondo
-issue '#25' 'Salvataggio, apertura e scambio del mondo' \
+issue '24' '10' 'Salvataggio, apertura e scambio del mondo' \
     'Usare un file locale per mondo, valido anche per importazione ed esportazione.' \
     "La riapertura conserva impostazioni, turno e storico e riprende la stessa sequenza; un file illeggibile non sostituisce il mondo aperto." \
-    '#21, #23, #24.'
+    '#20, #22, #23.'
 
-# Issue #26 - Verifica dei flussi MVP su Windows
-issue '#26' 'Verifica dei flussi MVP su Windows' \
-    'Copertura target >80% per la suite di test.' \
-    'Assicurarsi che tutti i casi limite, boundary conditions e error handling siano coperti.' \
-    ''
+issue '25' '11' 'Verifica dei flussi MVP su Windows' \
+    "Validare i casi d'uso end-to-end sul sistema target." \
+    "Su Windows si configura un mondo, si creano e modificano isole, si avanza, si consulta lo storico e si verifica la ripresa deterministica dopo la riapertura." \
+    '#21, #23, #24.'
 
 if [[ "$mode" == apply ]]; then
     printf '\nApplicazione completata: %d issue create in %s.\n' "$created_count" "$repository"
