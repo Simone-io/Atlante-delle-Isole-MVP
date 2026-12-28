@@ -7,39 +7,44 @@ Questo documento descrive lo stato corrente del progetto **Atlante delle Isole**
 ## Panoramica Progetto
 
 - **Nome:** Atlante delle Isole (MVP)
-- **Scopo:** Gioco di simulazione in cui isole si muovono attraverso un mondo strutturato a gusci concentrici
-- **Stack Tecnologico:** Python 3.x standard library + JEV per rendering grafico
+- **Scopo:** Applicazione desktop per Windows in cui un master TTRPG configura un mondo 3D di isole fluttuanti, lo fa avanzare turno per turno e consulta gli stati precedenti
+- **Stack Tecnologico:** Python 3.10+ con framework **Flet** (decisione D3, issue #27); rendering 2D via SVG/Canvas per le proiezioni sincronizzate
 - **Persistenza:** JSON con schema versionato (`version` field nel file)
 - **Test Framework:** pytest + coverage (target >80%)
+
+> **⚠️ Riconciliazione requisiti (issue [#27](https://github.com/Simone-io/Atlante-delle-Isole-MVP/issues/27), 2026-12-28):** il design doc del 2026-12-07 (`docs/plans/2026-12-07-Atlante-delle-Isole-MVP-design.md`) è la fonte corretta per il modello di dominio (mondo 3D + due proiezioni ortogonali). Le decisioni D1–D11 sono in #27 e in `docs/decisions.md`. **Leggere anche i commenti delle issue**, non solo i body.
 
 ---
 
 ## Stato Repository
 
-### File Creati Wave 1 ✅
+### File esistenti
 - `AGENTS.md` - Istruzioni per gli agenti OpenCode (conventions, workflow, issue tracking)
-- `docs/product-spec.md` - Specifica prodotto approvata (fonte di verità per requisiti funzionali)
-
-### File Creati Wave 2 (in corso) 🚧
-- `docs/decisions.md` - Decisioni architetturali confermate e da definire ✅ **CREATO**
-- `docs/handoff.md` - Handoff document (Wave 2) ✅ **CREATO**
+- `README.md` - Documentazione pubblica
+- `create-issues.sh` - Script di allineamento/creazione issue su GitHub
+- `.github/ISSUES.md` - Tracker issues locale
+- `docs/product-spec.md` - Specifica prodotto v2.0.0 (fonte di verità, riconciliata con #27)
+- `docs/decisions.md` - Decisioni architetturali
+- `docs/plans/2026-12-07-Atlante-delle-Isole-MVP-design.md` - Design doc approvato (fonte per il modello di dominio)
+- `src/world.py` - Modello `World` e `Isola` (dataclass frozen, validazione in `__post_init__`) — **⚠️ modello 2D, da rifare in 3D** (issue #15 riaperta, D1)
+- `src/persistence/world.py` - `save_world`/`load_world` con schema versionato — **⚠️ schema da allineare a D10**
+- `tests/test_world.py` - Test suite (77 test, coverage 100%)
 
 ### Cartelle Principali
 ```
-divinuim-world-management/
-├── AGENTS.md              # Istruzioni agenti (Wave 1)
+Atlante-delle-Isole-MVP/
+├── AGENTS.md              # Istruzioni agenti
+├── README.md              # Documentazione pubblica
+├── create-issues.sh       # Script issue GitHub
+├── .github/ISSUES.md      # Tracker issues locale
 ├── docs/
-│   ├── product-spec.md    # Specifica prodotto (Wave 1)
-│   ├── decisions.md       # Decisioni architetturali (Wave 2) ✅
-│   └── handoff.md         # Handoff document (Wave 2) ✅
-├── src/                   # Codice sorgente principale
-│   ├── models/            # Dataclass per modelli (vuoto - da implementare)
-│   ├── game/              # Logica di gioco (vuota - da implementare)
-│   └── ui/                # Interfaccia utente e rendering JEV (vuota - da implementare)
-├── tests/                 # Test suite pytest (da implementare con TDD)
-├── data/                  # File JSON persistiti (schema versionato)
-├── pyproject.toml         # Configurazione progetto + dipendenze
-└── README.md              # Documentazione pubblica
+│   ├── product-spec.md    # Specifica prodotto (fonte di verità)
+│   ├── decisions.md       # Decisioni architetturali
+│   └── plans/             # Design doc e piani
+├── src/                   # Codice sorgente Python
+│   ├── world.py           # Modello mondo/isole (da rifare in 3D)
+│   └── persistence/       # Salvataggio/caricamento JSON
+└── tests/                 # Test suite pytest
 ```
 
 ---
@@ -48,65 +53,50 @@ divinuim-world-management/
 
 | Issue (GitHub) | Issue (Locale) | Titolo | Stato | Note |
 |-----------------|----------------|--------|-------|------|
-| #15 | #02 | Modello mondo e isole | ❌ **NON IMPLEMENTATA** (da iniziare) | Fondamentale - base per tutto il resto |
-| #16 | #03 | Configurazione mondo e nucleo | ⏳ DA DEFINIRE | Dipende da completamento #15/#02 |
-| #17 | #04 | Creazione e modifica delle isole | ⏳ DA DEFINIRE | UI: inserimento e modifica |
-| #18 | #05 | Proiezioni sincronizzate della mappa | ⚠️ DA DEFINIRE | Requisito architetturale chiave |
-| #19 | #06 | Avanzamento del turno e casualità con seed | ⏳ DA DEFINIRE | Dipende da #15/#02, #17/#04 |
-| #20 | #07 | Vincoli dei gusci e passaggio ai bordi | ⚠️ DA DEFINIRE | Specifica comportamento da definire |
-| #21 | #08 | Collisioni e deviazione delle isole | ⚠️ DA DEFINIRE | Gestisce edge case movimento |
-| #22 | #09 | Fasci grafici attorno alle sagome | ⚠️ DA DEFINIRE | Feature grafica opzionale MVP |
-| #23 | #10 | Storico e linea del tempo in sola lettura | ⏳ DA DEFINIRE | Dipende da #17/#04, #21/#08, #22/#09 |
-| #24 | #11 | Salvataggio, apertura e scambio del mondo | ⏳ DA DEFINIRE | Necessario per salvataggio stato |
-| - | #12 | Verifica dei flussi MVP su Windows | ✅ IN PROGRESS | Coverage target >80% (da implementare) |
+| #15 | #02 | Modello mondo e isole | 🔄 **RIAPERTA** | Implementata in 2D ma errata: va rifatta in 3D (D1, issue #27) |
+| #16 | #03 | Configurazione mondo e nucleo | ❌ TODO | Dipende da #15/#02; aggiungere nucleo allo schema (D7) |
+| #17 | #04 | Creazione e modifica delle isole | ❌ TODO | UI: inserimento e modifica |
+| #18 | #05 | Proiezioni sincronizzate della mappa | ⚠️ DA DEFINIRE | Due proiezioni ortogonali X/Y + X/Z (D2); ripristinata in product-spec |
+| #19 | #06 | Avanzamento del turno e casualità con seed | ❌ TODO | Turni discreti, spostamento per asse base±variazione (D4) |
+| #20 | #07 | Vincoli dei gusci e passaggio ai bordi | ⚠️ DA DEFINIRE | Wrap orizzontale solo X/Z, verticale bloccata (D4) |
+| #21 | #08 | Collisioni e deviazione delle isole | ⚠️ DA DEFINIRE | Verifica solo all'arrivo; deviazione minore→maggiore (D5, D6) |
+| #22 | #09 | Fasci grafici attorno alle sagome | ⚠️ DA DEFINIRE | Stato unico di blocco con gap grigio interrotto (D9) |
+| #23 | #10 | Storico e linea del tempo in sola lettura | ❌ TODO | Dipende da #17/#04, #20/#07, #21/#08, #22/#09 |
+| #24 | #11 | Salvataggio, apertura e scambio del mondo | ❌ TODO | Schema D10 senza obstacles statici |
+| #25 | #12 | Verifica dei flussi MVP su Windows | ✅ IN PROGRESS | Coverage target >80% (da implementare) |
 
 ---
 
 ## Lavoro Verificato
 
-**Nessuno.** Questo è un MVP fresh start - Wave 1 ha creato solo documentazione (AGENTS.md, product-spec.md). Il codice sorgente `src/` è vuoto e deve essere implementato partendo da Issue #15/#02.
+- **PR #26 (mergeata 2026-12-27):** modello `World`/`Isola` + persistenza JSON + test suite (77 test, coverage 100%). **Attenzione:** il modello è 2D circolare (`radius_outer`, gusci `[x,y]`, velocità/direzione angolare) ma la issue #27 ha stabilito che il modello corretto è **3D** (width/depth, posizione XYZ, dimensioni L/H/D, spostamento per asse). La issue #15 è stata riaperta: l'implementazione va rifatta prima di procedere con le issue successive.
+- **Issue #27 (riconciliazione requisiti):** decisioni D1–D11 definite; correzioni documentali applicate (product-spec v2.0.0, ISSUES.md, handoff.md, README.md, decisions.md, create-issues.sh, AGENTS.md).
 
 ---
 
 ## Blocchi Identificati
 
-### 🔴 Blocco Critico: Issue #15/#02 non implementata
-**Descrizione:** `src/` è completamente vuoto, nessun modello del mondo o delle isole definito.  
-**Impatto:** Impossibile procedere con qualsiasi altra issue senza prima definire la struttura dati fondamentale.  
-**Azione Richiesta:** Implementare Issue #15/#02 "Modello del mondo e delle isole" come priorità assoluta.
+### 🔴 Blocco Critico: modello 3D da rifare (#15/#02)
+**Descrizione:** `src/world.py` implementa il modello 2D sbagliato (radius_outer + gusci [x,y]). Il design doc richiede mondo 3D con width/depth, isole XYZ + L/H/D.  
+**Impatto:** tutte le issue successive (#16–#24) dipendono dal modello corretto.  
+**Azione Richiesta:** rifare `src/world.py` e la persistenza secondo D1/D10 (issue #27), con TDD.
 
 ### 🟡 Punti Aperti
-- **Vincoli gusci e bordi (#07):** Specifica comportamento da definire prima dell'implementazione
-- **Fasci grafici (#09):** Requisito funzionale da specificare prima dell'implementazione
+- **Stack Flet:** nessun codice UI esiste ancora; il cambio JEV→Flet non ha costo di rifattorizzazione (D3)
+- **Nucleo nello schema:** `radius` e `collision_enabled` vanno aggiunti al modello e allo schema JSON (D7, criterio di accettazione #16)
 
 ---
 
 ## Prossimo Lavoro
 
-### Priorità Assoluta: Issue #15/#02 "Modello del mondo e delle isole"
+### Priorità Assoluta: rifare il modello 3D (#15/#02, issue #27 D1)
 
 **Obiettivi:**
-1. Creare dataclass `Mondo` con:
-   - Coordinate (x, y)
-   - Dimensioni (raggio esterno, gusci concentrici)
-   - Metodi di validazione
-   
-2. Definire struttura `Isola` con:
-   - ID univoco
-   - Nome
-   - Posizione (x, y)
-   - Raggio
-   - Seed deterministico (intero positivo obbligatorio)
-
-3. Implementare persistenza JSON con schema versionato:
-   ```json
-   {
-     "version": "1.0",
-     "timestamp": "ISO_TIMESTAMP",
-     "schema": {...},
-     "data": {...}
-   }
-   ```
+1. Riscrivere `src/world.py` con modello 3D:
+   - `World`: width, depth, radius (nucleo), shells, collision_enabled, guides_visible
+   - `Isola`: nome, posizione XYZ, dimensioni L/H/D, spostamento base per asse, variazioni max opzionali, seed, guscio, ordine di creazione
+2. Allineare `src/persistence/world.py` allo schema D10 (`settings` + `current_turn` + `islands` + `turn_history`, senza obstacles)
+3. Aggiornare `tests/test_world.py` (TDD Red-Green)
 
 **Conventions da Rispettare:**
 - ✅ Dataclass con `frozen=True` dove possibile
@@ -114,30 +104,18 @@ divinuim-world-management/
 - ✅ Docstring chiare per ogni attributo
 - ✅ Test TDD (Red-Green) prima di implementare codice
 
-**Comandi Utili:**
-```bash
-# Verifica stato test suite
-pytest tests/ --collect-only
-
-# Esegui coverage target >80%
-coverage run -m pytest tests/
-coverage report
-
-# Struttura progetto attesa
-ls -la src/  # Deve essere vuoto all'inizio
-```
-
 ---
 
 ## Istruzioni per Future Sessioni
 
 ### 1. Leggi la Documentazione Prima di Iniziare
-- **docs/product-spec.md** - Fonte di verità per tutti i requisiti funzionali
+- **docs/product-spec.md** - Fonte di verità per tutti i requisiti funzionali (v2.0.0, riconciliata)
 - **AGENTS.md** - Conventions, workflow e issue tracking
-- **docs/decisions.md** - Decisioni architetturali prese (confermate e da definire)
+- **docs/decisions.md** - Decisioni architetturali prese
+- **Issue #27 e i commenti delle issue** - Decisioni D1–D11 e correzioni ai requisiti
 
 ### 2. Ordine di Implementazione
-Issue #01 deve essere completata **prima** di procedere a Issue #02+.  
+Il modello 3D (#15/#02) deve essere rifatto **prima** di procedere a Issue #16+.  
 Non saltare step: la struttura dati fondamentale è prerequisito per tutto il resto.
 
 ### 3. Rispettare Conventions AGENTS.md
@@ -161,9 +139,6 @@ pytest tests/ --collect-only
 coverage run -m pytest tests/
 coverage report
 
-# Struttura progetto attesa (src vuoto all'inizio)
-ls -la src/
-
 # Leggi specifica prodotto prima di iniziare
 cat docs/product-spec.md
 
@@ -178,3 +153,4 @@ cat docs/decisions.md
 | Versione | Data | Autore | Cambiamenti |
 |----------|------|--------|-------------|
 | 1.0 | 2026-12-13 | - | Creazione iniziale - Wave 2 completato (decisions.md, handoff.md) |
+| 2.0 | 2026-12-28 | - | Allineamento issue #27: stato reale post-PR #26, stack Flet, modello 3D da rifare, riferimenti issue corretti |

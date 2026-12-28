@@ -7,14 +7,15 @@ Questo documento registra le decisioni architetturali prese durante lo sviluppo 
 ## ✅ Confermate
 
 ### Stack Tecnologico
-**Decisione:** Python 3.x standard library + JEV per rendering grafico  
-**Motivazione:** Minimizzare dipendenze esterne, mantenere portabilità e semplicità di deployment. Niente `pip install` aggiuntive oltre a JEV.  
-**Impatto:** Codice più leggero, meno problemi di ambiente, facile da distribuire.
+**Decisione:** Python 3.10+ con framework **Flet** per lo sviluppo desktop Windows  
+**Motivazione:** Flet offre il miglior compromesso tra semplicità di sviluppo, rendering 2D moderno (SVG/Canvas per le proiezioni sincronizzate) e deployment Windows diretto. La simulazione deterministica è nativa in Python puro.  
+**Impatto:** Web UI nativa senza complessità di desktop app native; packaging semplice.  
+**Nota (issue #27, D3):** le referenze precedenti a "JEV / standard library only" erano errori del second brain del 13/12; il design doc del 07/12 (fonte corretta) stabiliva Flet. Nessun codice UI esisteva ancora, quindi il cambio non ha costo di rifattorizzazione.
 
 ### Persistenza Dati
 **Decisione:** Formato JSON con schema versionato  
 **Motivazione:** Leggibilità umana, facile debug, compatibilità cross-platform, supporta import/export semplice.  
-**Schema:** File locale per mondo con campo `"version": "1.0"` obbligatorio.  
+**Schema (D10):** `settings{width, depth, radius, shells[115,205,285], collision_enabled, guides_visible}` + `current_turn` + `islands` + `turn_history`. Gli `obstacles` statici della vecchia spec sono **rimossi**: se servirà un ostacolo lo si modellerà come isola con velocità 0.  
 **Impatto:** Salvataggio stato mondo persistente anche senza server, valido per backup e trasferimento dati.
 
 ### Determinismo
@@ -23,55 +24,42 @@ Questo documento registra le decisioni architetturali prese durante lo sviluppo 
 **Vincolo:** Seed intero positivo obbligatorio per ogni isola.  
 **Impatto:** Stesso stato iniziale → stessa sequenza deterministica, riproducibile in qualsiasi momento.
 
+### Modello di Dominio: Mondo 3D (issue #27, D1)
+**Decisione:** Mondo tridimensionale con `width`/`depth`; isole con posizione XYZ e dimensioni L/H/D.  
+**Motivazione:** Il design doc del 07/12 è la fonte corretta; il modello 2D circolare (`radius_outer` + gusci `[x,y]`) introdotto dal second brain è errato.  
+**Impatto:** `src/world.py` (PR #26) va rifatto; issue #15 riaperta.
+
+### Movimento: Turni Discreti per Asse (issue #27, D4)
+**Decisione:** Turni discreti con spostamento **per asse** (`base ± variazione`), seed per isola; wrap orizzontale solo X/Z, verticale bloccata.  
+**Motivazione:** Il modello velocità-scalare/direzione-angolare della vecchia spec era un'invenzione non richiesta dal design doc.
+
+### Collisioni: Verifica Solo all'Arrivo (issue #27, D5)
+**Decisione:** Verifica collisioni **solo al punto di arrivo**; attraversamento ostacoli consentito durante il passo; brute-force ordered per ordine di creazione; float64.  
+**Motivazione:** Regola esplicita del design doc. Corregge la disuguaglianza invertita della vecchia spec ("raggio₁+raggio₂ < distanza" descrive isole separate: la collisione è `distanza < raggio₁ + raggio₂`).
+
+### Deviazione tra Isole (issue #27, D6)
+**Decisione:** La **minore** cerca il punto libero più vicino accanto alla maggiore e mantiene il lato; a pari volume precede la prima creata; se non può deviare resta ferma per il turno.  
+**Motivazione:** Il generico "pathfinding A*/BFS" della vecchia spec era troppo vago rispetto alle regole del design doc.
+
+### Nucleo (issue #27, D7)
+**Decisione:** Entità concreta con raggio configurabile (default 47), fissa al centro; `collision_enabled` **true di default** e disattivabile.  
+**Impatto:** Da aggiungere al modello e allo schema JSON (criterio di accettazione #16).
+
+### Fasci Grafici: Stato Unico di Blocco (issue #27, D9)
+**Decisione:** Se il tratto diretto è ostruito ma esiste un percorso, il fascio aggira le altre sagome con il percorso più breve e appare **grigio interrotto con gap** nel punto d'interruzione. Lo stato "nessun percorso = grigio fermo all'ostacolo" è **RIMOSSO** (in geometria 3D praticamente irraggiungibile). Il fascio non influenza il movimento.
+
 ---
 
 ## ⚠️ Da Definire
 
-### Deviazione Isole (Issue #07)
-**Problema:** Come calcolare percorso più breve aggirando ostacoli quando un'isola deve deviare dal suo percorso?  
+### Rendering SVG delle Proiezioni (Issue #05 / GitHub #18)
+**Problema:** Come implementare tecnicamente le due proiezioni ortogonali sincronizzate (frontale X/Y, dall'alto X/Z) con Flet?  
 **Opzioni da valutare:**
-- **A\* (A-Star):** Algoritmo di ricerca del percorso ottimo, funziona bene su griglie e mappe con ostacoli.
-- **Dijkstra:** Alternativa a A*, garantisce ottimalità ma meno efficiente per percorsi singoli.
-- **Voronoi:** Genera regioni basate sulla distanza dai punti, utile per pattern di movimento complesso.
-- **Algoritmi geometrici:** Approccio basato su triangolazioni e intersezioni di segmenti.
+- **Componenti CustomPaint/Flet Canvas:** disegno diretto su canvas Flet.
+- **SVG generato e renderizzato:** generazione SVG per vista, aggiornata a ogni turno.
 
-**Decisione:** ⏳ Da definire in Issue #07 (Collisioni)  
-**Note:** La scelta dipenderà dalla struttura del mondo (griglia vs continuo) e dalle performance richieste.
-
----
-
-### Tracciamento Fasci Grafici (Issue #08)
-**Problema:** Come disegnare raggi dal nucleo alle isole per visualizzare connessioni o aree di influenza?  
-**Opzioni da valutare:**
-- **Raycasting:** Algoritmo che traccia raggi attraverso la mappa, utile per rendering 3D.
-- **Linee geometriche semplici:** Segmenti lineari diretti tra punti, implementazione minima.
-- **Algoritmi di tracciamento:** Approcci più complessi per curve o percorsi ottimali.
-
-**Decisione:** ⏳ Da definire in Issue #08 (Fasci grafici)  
-**Note:** Per MVP si consiglia approccio minimale (linee geometriche) per ridurre complessità.
-
----
-
-### Gestione Collisioni (Issue #04)
-**Problema:** Qual è la priorità tra isole quando occupano la stessa posizione nello spazio?  
-**Opzioni da valutare:**
-- **FIFO (First In First Out):** Isola creata prima ha priorità, mantiene ordine temporale.
-- **Volume maggiore:** Isola con raggio più grande prevale, logica intuitiva per "occupazione spaziale".
-- **Seed più basso:** Isola con seed numerico inferiore ha priorità, deterministico ma arbitrario.
-
-**Decisione:** ⏳ Da definire in Issue #04 (Collisioni)  
-**Note:** FIFO è la scelta più semplice e prevedibile; volume maggiore è più intuitiva per gameplay.
-
----
-
-### Formato Turn History (Issue #05)
-**Problema:** Come serializzare la cronologia dei turni nel file JSON persistente?  
-**Opzioni da valutare:**
-- **Lista di dict semplici:** `[{ "turn": 1, "state": {...} }, ...]` - leggibile, facile da parseare.
-- **Oggetti complessi JSON:** Strutture nidificate con metadati aggiuntivi (timestamp, eventi).
-
-**Decisione:** ⏳ Da definire in Issue #05 (Persistenza)  
-**Note:** Per MVP si consiglia lista di dict semplici per mantenere leggibilità e facilità di debug.
+**Decisione:** ⏳ Da definire in Issue #18 (Proiezioni)  
+**Note:** I requisiti funzionali sono chiari (D2); resta la scelta implementativa di rendering.
 
 ---
 
@@ -89,3 +77,4 @@ Le decisioni contrassegnate con ⚠️ devono essere risolte prima dell'implemen
 | Versione | Data | Autore | Cambiamenti |
 |----------|------|--------|-------------|
 | 1.0 | 2026-12-13 | - | Creazione iniziale - decisioni confermate + da definire |
+| 2.0 | 2026-12-28 | - | Issue #27: stack Flet (D3), modello 3D (D1), movimento per asse (D4), collisioni all'arrivo (D5), deviazione (D6), nucleo (D7), fasci (D9), schema D10; riferimenti issue corretti |

@@ -29,18 +29,17 @@ Atlante delle Isole è un'applicazione desktop per Windows che permette a un mas
 ├── docs/
 │   ├── plans/
 │   │   └── 2026-12-07-Atlante-delle-Isole-MVP-design.md  # Documento di design approvato
-│   └── product-spec.md     # Specifica del prodotto (da implementare)
+│   ├── product-spec.md     # Specifica prodotto (fonte di verità, v2.0.0)
+│   ├── decisions.md        # Decisioni architetturali
+│   └── handoff.md          # Handoff document
 ├── src/                    # Codice sorgente Python
 │   ├── __init__.py        # Package init
-│   ├── task-issue-02.md   # Task file per Issue #15 (GitHub) / #02 (locale)
-│   ├── world.py           # Modello World e Island (Issue #15 / #02)
-│   ├── simulation.py      # Logica di simulazione (collisioni, movimento)
-│   └── ui/                 # Componenti UI Flet
+│   ├── world.py           # Modello World e Island (Issue #15 / #02 — da rifare in 3D, issue #27)
+│   └── persistence/       # Salvataggio/caricamento JSON con schema versionato
 ├── tests/                  # Test suite
 │   ├── __init__.py        # Package init
 │   └── test_world.py      # Test unitari Issue #15 / #02
-├── README.md              # Questo file
-└── requirements.txt        # Dipendenze Python (da creare)
+└── README.md              # Questo file
 ```
 
 ## 🚀 Istruzioni di Installazione
@@ -74,13 +73,15 @@ python src/main.py
 
 - ✅ **Design MVP approvato** — Documento di design completo con stack tecnologico, schema dati e criteri di accettazione
 - ✅ **Configurazione OpenCode** — GitHub Copilot MCP server configurato
-- ✅ **Script issue management** — `create-issues.sh` pronto per creare le 10 issue del MVP (GitHub #15-#26)
-- 🚧 **Implementazione codice** — In corso (prossima iterazione)
+- ✅ **Script issue management** — `create-issues.sh` allineato alle 11 issue del MVP (GitHub #15–#25)
+- ✅ **Riconciliazione requisiti** — Issue [#27](https://github.com/Simone-io/Atlante-delle-Isole-MVP/issues/27): decisioni D1–D11, product-spec v2.0.0
+- 🚧 **Implementazione codice** — Modello mondo/isole implementato (PR #26) ma in 2D: va rifatto in 3D (issue #15 riaperta, decisione D1)
 
 ## 🔍 Documentazione
 
 - [Documento di Design MVP](docs/plans/2026-12-07-Atlante-delle-Isole-MVP-design.md) — Specifica tecnica completa
-- [GitHub Issues](https://github.com/Simone-io/Atlante-delle-Isole-MVP/issues) — Lista delle issue del MVP (GitHub #15-#26)
+- [Specifica Prodotto](docs/product-spec.md) — Fonte di verità dei requisiti funzionali (v2.0.0, riconciliata con #27)
+- [GitHub Issues](https://github.com/Simone-io/Atlante-delle-Isole-MVP/issues) — Lista delle issue del MVP (GitHub #15–#25)
 
 ## 📝 Licenza
 

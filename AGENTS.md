@@ -2,7 +2,7 @@
 
 ## Panoramica del Progetto
 
-**Atlante delle Isole (MVP)** è un gioco di simulazione in cui isole si muovono attraverso un mondo strutturato a gusci concentrici. L'obiettivo è implementare un MVP funzionante usando **Python standard library + JEV per la grafica**, senza dipendenze esterne oltre quelle del sistema.
+**Atlante delle Isole (MVP)** è un gioco di simulazione in cui isole si muovono attraverso un mondo tridimensionale strutturato a gusci concentrici. L'obiettivo è implementare un MVP funzionante usando **Python 3.10+ con framework Flet per la grafica** (decisione D3, issue #27).
 
 Lo scopo è creare una simulazione deterministica (seed-based) dove le isole seguono percorsi, gestiscono collisioni e vengono persistiti in JSON con schema versionato.
 
@@ -11,18 +11,17 @@ Lo scopo è creare una simulazione deterministica (seed-based) dove le isole seg
 ## Struttura Repository
 
 ```
-divinuim-world-management/
+Atlante-delle-Isole-MVP/
 ├── AGENTS.md              # Questo file - istruzioni per gli agenti
 ├── docs/
-│   ├── product-spec.md    # Specifica prodotto approvata (fonte di verità)
-│   └── ...                # Documentazione aggiuntiva
+│   ├── product-spec.md    # Specifica prodotto approvata (fonte di verità, v2.0.0)
+│   ├── decisions.md       # Decisioni architetturali
+│   ├── handoff.md         # Handoff document
+│   └── plans/             # Design doc e piani
 ├── src/                   # Codice sorgente principale
-│   ├── models/            # Dataclass per modelli (Mondo, Isola, ecc.)
-│   ├── game/              # Logica di gioco (movimento, collisioni)
-│   └── ui/                # Interfaccia utente e rendering JEV
+│   ├── world.py           # Modello World e Isola (da rifare in 3D, issue #27 D1)
+│   └── persistence/       # Salvataggio/caricamento JSON con schema versionato
 ├── tests/                 # Test suite pytest
-├── data/                  # File JSON persistiti (schema versionato)
-├── pyproject.toml         # Configurazione progetto + dipendenze
 └── README.md              # Documentazione pubblica
 ```
 
@@ -30,8 +29,9 @@ divinuim-world-management/
 
 ## Stack Tecnologico
 
-- **Linguaggio:** Python 3.x (standard library only)
-- **Grafica:** JEV (Java Edition Viewer - wrapper per rendering)
+- **Linguaggio:** Python 3.10+
+- **Framework UI:** Flet (web-based desktop app per Windows) — decisione D3, issue #27
+- **Rendering:** SVG/Canvas per le due proiezioni ortogonali sincronizzate (frontale X/Y, dall'alto X/Z)
 - **Persistenza:** JSON con schema versionato (`version` field nel file)
 - **Test:** pytest + coverage (>80% target)
 - **Tipizzazione:** dataclass (Python stdlib `dataclasses`)
@@ -64,20 +64,24 @@ class Isola:
 ### Persistenza JSON
 
 File di stato mondo devono includere:
-- `version`: stringa semantica (es. `"1.0.0"`)
-- `timestamp`: ISO timestamp del salvataggio
-- `schema`: descrizione dello schema corrente
+- `version`: stringa semantica (es. `"1.0"`)
+- Schema del design doc (D10, issue #27): `settings` + `current_turn` + `islands` + `turn_history`
 
-Esempio:
+Esempio (schema approvato dalla decisione D10, issue #27):
 ```json
 {
-  "version": "1.0.0",
-  "timestamp": "2026-12-13T10:30:00Z",
-  "schema": {
-    "world": {"radius_outer": 500, "shells": [10, 20, 30]},
-    "islands": [{"id": "i1", "nome": "Isola A", ...}]
+  "version": "1.0",
+  "settings": {
+    "width": 1000,
+    "depth": 620,
+    "radius": 47,
+    "shells": [115, 205, 285],
+    "collision_enabled": true,
+    "guides_visible": true
   },
-  "data": {...}
+  "current_turn": 1,
+  "islands": [],
+  "turn_history": []
 }
 ```
 
@@ -96,6 +100,7 @@ Esempio:
 
 Prima di implementare qualsiasi feature:
 - Leggi **docs/product-spec.md** per i requisiti funzionali
+- Leggi il body della issue E **anche i suoi commenti**: le correzioni ai requisiti (es. decisioni D1–D11 della issue #27) possono arrivare solo nei commenti
 - Identifica la failure mode da coprire (es. "cosa succede se due isole occupano stessa posizione?")
 - Controlla issue correlate in `src/` o `tests/`
 
@@ -121,7 +126,7 @@ Prima di passare al prossimo step o a un altro agente:
 - I test devono essere green
 - Il codice deve seguire le conventions definite qui
 - Documenta eventuali decisioni architetturali non ovvie nel codice (commenti brevi)
-- Aggiorna README.md se necessario (vedi [issue #26](https://github.com/Simone-io/Atlante-delle-Isole-MVP/issues/26))
+- Aggiorna README.md se necessario (vedi [issue #25](https://github.com/Simone-io/Atlante-delle-Isole-MVP/issues/25))
 
 ---
 
@@ -129,21 +134,23 @@ Prima di passare al prossimo step o a un altro agente:
 
 ### Mappatura GitHub → Locale
 
-GitHub usa numerazione sequenziale (#15-#26), il repo locale usa numerazione logica (#02-#12):
+GitHub usa numerazione sequenziale (#15-#25), il repo locale usa numerazione logica (#02-#12):
 
 | GitHub | Locale | ID | Titolo | Stato | Priorità | Note |
 |--------|--------|----|--------|-------|----------|------|
-| #15 | #02 | Modello del mondo e delle isole | ✅ DONE | Alta | Fondamentale - base per tutto il resto |
-| #16 | #03 | Configurazione del mondo e del nucleo | ⏳ DA DEFINIRE | Alta | Dipende da #02 |
-| #17 | #04 | Creazione e modifica delle isole | ⏳ DA DEFINIRE | Alta | UI: inserimento e modifica |
-| #18 | #05 | Proiezioni sincronizzate della mappa | ⚠️ DA DEFINIRE | Alta | Rendering: viste frontale e dall'alto |
-| #19 | #06 | Avanzamento del turno e casualità con seed | ⏳ DA DEFINIRE | Alta | Dipende da #02, #04 |
-| #20 | #07 | Vincoli dei gusci e passaggio ai bordi | ⚠️ DA DEFINIRE | Media | Dipende da #05, #06, #03 |
-| #21 | #08 | Collisioni e deviazione delle isole | ⚠️ DA DEFINIRE | Media | Gestisce edge case movimento |
-| #22 | #09 | Fasci grafici attorno alle sagome | ⚠️ DA DEFINIRE | Bassa | Feature grafica opzionale MVP |
-| #23 | #10 | Storico e linea del tempo in sola lettura | ⏳ DA DEFINIRE | Alta | Dipende da #04, #07, #08, #09 |
-| #24 | #11 | Salvataggio, apertura e scambio del mondo | ⏳ DA DEFINIRE | Alta | Necessario per salvataggio stato |
-| - | #12 | Verifica dei flussi MVP su Windows | ✅ IN PROGRESS | Bassa | Coverage target >80% (da implementare) |
+| #15 | #02 | Modello del mondo e delle isole | 🔄 RIAPERTA | Alta | Fondamentale - modello 2D errato, va rifatto in 3D (issue #27, D1) |
+| #16 | #03 | Configurazione del mondo e del nucleo | ❌ TODO | Alta | Dipende da #02; aggiungere nucleo allo schema (D7) |
+| #17 | #04 | Creazione e modifica delle isole | ❌ TODO | Alta | UI: inserimento e modifica |
+| #18 | #05 | Proiezioni sincronizzate della mappa | ⚠️ DA DEFINIRE | Alta | Due proiezioni ortogonali X/Y + X/Z (D2) |
+| #19 | #06 | Avanzamento del turno e casualità con seed | ❌ TODO | Alta | Turni discreti, spostamento per asse base±variazione (D4) |
+| #20 | #07 | Vincoli dei gusci e passaggio ai bordi | ⚠️ DA DEFINIRE | Media | Wrap orizzontale solo X/Z, verticale bloccata (D4) |
+| #21 | #08 | Collisioni e deviazione delle isole | ⚠️ DA DEFINIRE | Media | Verifica solo all'arrivo; deviazione minore→maggiore (D5, D6) |
+| #22 | #09 | Fasci grafici attorno alle sagome | ⚠️ DA DEFINIRE | Bassa | Stato unico di blocco con gap grigio interrotto (D9) |
+| #23 | #10 | Storico e linea del tempo in sola lettura | ❌ TODO | Alta | Dipende da #04, #07, #08, #09 |
+| #24 | #11 | Salvataggio, apertura e scambio del mondo | ❌ TODO | Alta | Schema D10 senza obstacles statici |
+| #25 | #12 | Verifica dei flussi MVP su Windows | ✅ IN PROGRESS | Bassa | Coverage target >80% (da implementare) |
+
+> **⚠️ Issue ombrello [#27](https://github.com/Simone-io/Atlante-delle-Isole-MVP/issues/27):** contiene le decisioni di riconciliazione D1–D11 tra il design doc (07/12, fonte corretta per il modello di dominio) e il second brain (13/12). Le correzioni ai requisiti sono anche nei **commenti** delle issue.
 
 ### Stati:
 - ✅ **DONE**: Completato
@@ -154,9 +161,10 @@ GitHub usa numerazione sequenziale (#15-#26), il repo locale usa numerazione log
 
 ## Risorse e Riferimenti
 
-- **Specifica Prodotto:** `docs/product-spec.md` - fonte di verità per tutti i requisiti funzionali
-- **README:** `README.md` - documentazione pubblica, aggiornare con issue #12
-- **pyproject.toml:** Configurazione progetto, dipendenze (solo JEV + pytest)
+- **Specifica Prodotto:** `docs/product-spec.md` - fonte di verità per tutti i requisiti funzionali (v2.0.0, riconciliata con #27)
+- **Design doc:** `docs/plans/2026-12-07-Atlante-delle-Isole-MVP-design.md` - fonte corretta per il modello di dominio (mondo 3D + due proiezioni ortogonali)
+- **Issue ombrello #27:** decisioni di riconciliazione D1–D11 (anche nei commenti delle issue)
+- **README:** `README.md` - documentazione pubblica, aggiornare con issue #25/#12
 
 ---
 
@@ -170,18 +178,17 @@ pytest tests/
 coverage run -m pytest tests/
 coverage report
 
-# Lancia il gioco (quando UI/Rendering pronti)
-python src/game/main.py
+# Lancia il gioco (quando UI Flet pronta)
+python -m src.main
 
-# Salva stato mondo in JSON
-python src/persistence/save_world.py --world <id> --output data/world.json
+# Salva/carica stato mondo in JSON (API: save_world/load_world in src/persistence/world.py)
 ```
 
 ---
 
 ## Note Importanti
 
-- **Nessuna dipendenza esterna oltre JEV:** Non aggiungere librerie non necessarie
+- **Stack Flet:** Python 3.10+ con framework Flet (decisione D3, issue #27); non aggiungere librerie non necessarie
 - **Determinismo è cruciale:** Usare `random.Random(seed)` con seed intero positivo obbligatorio
-- **JSON schema versionato:** Ogni modifica allo schema deve incrementare la versione
+- **JSON schema versionato:** Ogni modifica allo schema deve incrementare la versione; schema attuale = D10 (senza obstacles statici)
 - **TDD rigoroso:** Mai implementare senza test corrispondenti
